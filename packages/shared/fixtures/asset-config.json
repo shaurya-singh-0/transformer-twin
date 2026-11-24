@@ -1,0 +1,16 @@
+{
+  "assetId": "TR-01",
+  "name": "Transformer TR-01 (simulated)",
+  "paperType": "TUP",
+  "cooling": "ONAF",
+  "installation": "outdoor",
+  "o2n2Basis": "le_0.2",
+  "ageClass": "unknown",
+  "params": {
+    "demo.placeholder": {
+      "value": null,
+      "source": "placeholder (W1 replaces this with the spec section 2.4 parameters)",
+      "tag": "ours"
+    }
+  }
+}

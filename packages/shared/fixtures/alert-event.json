@@ -1,0 +1,14 @@
+{
+  "id": "alr-0001",
+  "assetId": "TR-01",
+  "ruleId": "thermal.hotspot.high",
+  "level": "warning",
+  "raisedAt": "2026-01-15T12:05:00.000Z",
+  "message": "Virtual hot-spot above its limit (mock)",
+  "evidence": {
+    "metric": "thermal.hotSpotC",
+    "value": 121.3,
+    "threshold": 120,
+    "sourceRef": "mock (real rule table: physics-spec.md section 7.3)"
+  }
+}

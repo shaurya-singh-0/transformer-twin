@@ -1,0 +1,78 @@
+{
+  "assetId": "TR-01",
+  "ts": "2026-01-15T12:00:00.000Z",
+  "thermal": {
+    "topOilModelC": 64.9,
+    "hotSpotC": 78.8,
+    "topOilResidualC": 1.3
+  },
+  "aging": {
+    "faa": 0.4,
+    "lolPct": 0.8,
+    "rulHours": 150000
+  },
+  "dga": {
+    "overallStatus": 3,
+    "perGas": {
+      "H2": {
+        "ppm": 480,
+        "status": 3,
+        "ratePerYear": 4000
+      },
+      "CH4": {
+        "ppm": 90,
+        "status": 2,
+        "ratePerYear": 600
+      },
+      "C2H6": {
+        "ppm": 20,
+        "status": 1,
+        "ratePerYear": 100
+      },
+      "C2H4": {
+        "ppm": 60,
+        "status": 2,
+        "ratePerYear": 500
+      },
+      "C2H2": {
+        "ppm": 150,
+        "status": 3,
+        "ratePerYear": 1200
+      },
+      "CO": {
+        "ppm": 300,
+        "status": 1,
+        "ratePerYear": 800
+      },
+      "CO2": {
+        "ppm": 1500,
+        "status": 1,
+        "ratePerYear": 900
+      }
+    },
+    "tdcg": 1100,
+    "duval": "D2",
+    "iecCases": [
+      "D2"
+    ]
+  },
+  "pd": {
+    "qPc": 5200,
+    "baselineRatio": 148.6
+  },
+  "health": {
+    "score": 22,
+    "band": "very_poor",
+    "sub": {
+      "gas": 10,
+      "thermal": 85,
+      "life": 92,
+      "pd": 15
+    },
+    "cap": {
+      "value": 25,
+      "reason": "Acetylene at its limit caps the score at 25 (mock)"
+    }
+  },
+  "flags": []
+}

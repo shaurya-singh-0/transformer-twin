@@ -1,0 +1,20 @@
+{
+  "metricId": "thermal.hotSpotC",
+  "label": "Hot-spot temperature",
+  "value": 71.3,
+  "unit": "°C",
+  "formula": "(mock) Placeholder text. W3 supplies the real formula from physics-spec.md.",
+  "inputs": {
+    "thermal.topOilModelC": 58.1,
+    "loadK": 0.8
+  },
+  "thresholds": {
+    "limitC": 120
+  },
+  "sources": [
+    {
+      "ref": "physics-spec.md (placeholder)",
+      "tag": "ours"
+    }
+  ]
+}

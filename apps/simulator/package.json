@@ -1,0 +1,25 @@
+{
+  "name": "@twin/simulator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Scenario engine with simulated clock and seeded RNG. STUB until W5 lands.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@twin/shared": "workspace:*",
+    "@twin/twin-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

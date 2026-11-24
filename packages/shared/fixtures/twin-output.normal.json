@@ -1,0 +1,73 @@
+{
+  "assetId": "TR-01",
+  "ts": "2026-01-15T12:00:00.000Z",
+  "thermal": {
+    "topOilModelC": 58.1,
+    "hotSpotC": 71.3,
+    "topOilResidualC": 0.3
+  },
+  "aging": {
+    "faa": 0.4,
+    "lolPct": 0.8,
+    "rulHours": 150000
+  },
+  "dga": {
+    "overallStatus": 1,
+    "perGas": {
+      "H2": {
+        "ppm": 12,
+        "status": 1,
+        "ratePerYear": 1.5
+      },
+      "CH4": {
+        "ppm": 8,
+        "status": 1,
+        "ratePerYear": 0.5
+      },
+      "C2H6": {
+        "ppm": 6,
+        "status": 1,
+        "ratePerYear": 0.4
+      },
+      "C2H4": {
+        "ppm": 3,
+        "status": 1,
+        "ratePerYear": 0.2
+      },
+      "C2H2": {
+        "ppm": 0,
+        "status": 1,
+        "ratePerYear": 0
+      },
+      "CO": {
+        "ppm": 150,
+        "status": 1,
+        "ratePerYear": 10
+      },
+      "CO2": {
+        "ppm": 1200,
+        "status": 1,
+        "ratePerYear": 50
+      }
+    },
+    "tdcg": 179,
+    "duval": null,
+    "iecCases": []
+  },
+  "pd": {
+    "qPc": 35,
+    "baselineRatio": 1
+  },
+  "health": {
+    "score": 92,
+    "band": "very_good",
+    "sub": {
+      "gas": 95,
+      "thermal": 90,
+      "life": 93,
+      "pd": 90
+    },
+    "cap": null
+  },
+  "flags": []
+}

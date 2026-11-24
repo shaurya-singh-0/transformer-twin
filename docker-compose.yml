@@ -1,0 +1,83 @@
+# One command to run everything: docker compose up --build
+# api, simulator and web are stubs until W5 to W8 land; each reports healthy on /health.
+name: transformer-twin
+
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - '${MONGO_PORT:-27017}:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      args:
+        APP: api
+    environment:
+      PORT: 4000
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-twin}
+      SIMULATOR_URL: http://simulator:4001
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '${API_PORT:-4000}:4000'
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  simulator:
+    build:
+      context: .
+      args:
+        APP: simulator
+    environment:
+      PORT: 4001
+      API_URL: http://api:4000
+      SIM_SEED: ${SIM_SEED:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '${SIM_PORT:-4001}:4001'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4001/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: .
+      args:
+        APP: web
+    environment:
+      PORT: 5173
+      # The browser calls the API directly, so this is the host-visible address.
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:4000}
+    ports:
+      - '${WEB_PORT:-5173}:5173'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:5173/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mongo-data:

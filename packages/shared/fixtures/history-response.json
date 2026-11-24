@@ -1,0 +1,71 @@
+{
+  "assetId": "TR-01",
+  "from": "2026-01-15T11:50:00.000Z",
+  "to": "2026-01-15T12:00:00.000Z",
+  "points": [
+    {
+      "ts": "2026-01-15T11:50:00.000Z",
+      "loadK": 0.8,
+      "ambientC": 15,
+      "topOilC": 58.4,
+      "topOilModelC": 58.1,
+      "hotSpotC": 70.5,
+      "faa": 0.4,
+      "lolPct": 0.8,
+      "healthScore": 92,
+      "dgaStatus": 1,
+      "gas": {
+        "H2": 12
+      },
+      "pdQPc": 35
+    },
+    {
+      "ts": "2026-01-15T11:55:00.000Z",
+      "loadK": 0.8,
+      "ambientC": 15,
+      "topOilC": 58.4,
+      "topOilModelC": 58.1,
+      "hotSpotC": 70.9,
+      "faa": 0.4,
+      "lolPct": 0.8,
+      "healthScore": 92,
+      "dgaStatus": 1,
+      "gas": {
+        "H2": 12
+      },
+      "pdQPc": 35
+    },
+    {
+      "ts": "2026-01-15T12:00:00.000Z",
+      "loadK": 0.8,
+      "ambientC": 15,
+      "topOilC": 58.4,
+      "topOilModelC": 58.1,
+      "hotSpotC": 71.3,
+      "faa": 0.4,
+      "lolPct": 0.8,
+      "healthScore": 92,
+      "dgaStatus": 1,
+      "gas": {
+        "H2": 12
+      },
+      "pdQPc": 35
+    }
+  ],
+  "alerts": [
+    {
+      "id": "alr-0001",
+      "assetId": "TR-01",
+      "ruleId": "thermal.hotspot.high",
+      "level": "warning",
+      "raisedAt": "2026-01-15T12:05:00.000Z",
+      "message": "Virtual hot-spot above its limit (mock)",
+      "evidence": {
+        "metric": "thermal.hotSpotC",
+        "value": 121.3,
+        "threshold": 120,
+        "sourceRef": "mock (real rule table: physics-spec.md section 7.3)"
+      }
+    }
+  ]
+}

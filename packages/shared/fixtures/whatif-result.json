@@ -1,0 +1,29 @@
+{
+  "trace": [
+    {
+      "tMin": 0,
+      "topOilC": 58,
+      "hotSpotC": 71,
+      "faa": 0.4
+    },
+    {
+      "tMin": 60,
+      "topOilC": 72,
+      "hotSpotC": 88,
+      "faa": 1.1
+    },
+    {
+      "tMin": 120,
+      "topOilC": 79,
+      "hotSpotC": 97,
+      "faa": 1.8
+    }
+  ],
+  "steady": {
+    "topOilC": 80,
+    "hotSpotC": 100,
+    "faa": 2
+  },
+  "headroomLoadK": 1.1,
+  "rulHoursAtRate": 90000
+}

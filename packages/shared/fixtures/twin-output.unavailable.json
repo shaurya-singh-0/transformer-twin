@@ -1,0 +1,46 @@
+{
+  "assetId": "TR-01",
+  "ts": "2026-01-15T12:00:00.000Z",
+  "thermal": {
+    "topOilModelC": 58.1,
+    "hotSpotC": 71.3,
+    "topOilResidualC": null
+  },
+  "aging": {
+    "faa": 0.4,
+    "lolPct": 0.8,
+    "rulHours": 150000
+  },
+  "dga": {
+    "overallStatus": null,
+    "perGas": {
+      "H2": {
+        "ppm": 12,
+        "status": null,
+        "ratePerYear": null
+      }
+    },
+    "tdcg": null,
+    "duval": null,
+    "iecCases": []
+  },
+  "pd": {
+    "qPc": null,
+    "baselineRatio": null
+  },
+  "health": {
+    "score": 92,
+    "band": "very_good",
+    "sub": {
+      "gas": 95,
+      "thermal": 90,
+      "life": 93,
+      "pd": 90
+    },
+    "cap": null
+  },
+  "flags": [
+    "reading.topOilC.dropout",
+    "dga.table2.col.unavailable"
+  ]
+}
