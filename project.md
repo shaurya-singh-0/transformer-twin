@@ -3,45 +3,109 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-24 · **Repo:** `transformer-twin/` · **Current phase:** P0 Foundation
+**Last updated:** 2026-11-25 · **Repo:** `transformer-twin/` · **Current phase:** P1 Build in parallel (W1 done)
 
 ## Where we are
 
-| Job | Worker                              | Status      | Gate                                  |
-| --- | ----------------------------------- | ----------- | ------------------------------------- |
-| W0  | Platform and contracts              | **Done**    | G0 criteria met, awaiting your review |
-| W1  | Core: thermal and aging             | Not started | Needs `physics-spec.md`               |
-| W2  | Core: gas analysis                  | Not started | Needs `physics-spec.md`               |
-| W3  | Core: PD, health, forecast, explain | Not started | Needs a forecast contract decision    |
-| W4  | Core: alert engine                  | Not started |                                       |
-| W5  | Simulator                           | Not started | Needs W1 thermal                      |
-| W6  | API and persistence                 | Not started |                                       |
-| W7  | Web: live dashboard and alerts      | Not started |                                       |
-| W8  | Web: history, replay, what-if, gas  | Not started |                                       |
-| W9  | QA, docs, research note, deploy     | Not started |                                       |
+| Job | Worker                              | Status      | Gate                                        |
+| --- | ----------------------------------- | ----------- | ------------------------------------------- |
+| W0  | Platform and contracts              | **Done**    | G0 criteria met, awaiting your review       |
+| W1  | Core: thermal and aging             | **Done**    | Golden thermal test passes (a G1 criterion) |
+| W2  | Core: gas analysis                  | Not started | Ready (spec is in the Project)              |
+| W3  | Core: PD, health, forecast, explain | Not started | Needs a forecast contract decision          |
+| W4  | Core: alert engine                  | Not started | Ready                                       |
+| W5  | Simulator                           | Not started | Unblocked: W1 thermal and aging are in      |
+| W6  | API and persistence                 | Not started | Needs your call on CC-002                   |
+| W7  | Web: live dashboard and alerts      | Not started | Ready (mock API)                            |
+| W8  | Web: history, replay, what-if, gas  | Not started | Ready (mock API)                            |
+| W9  | QA, docs, research note, deploy     | Not started |                                             |
 
-**G0 (Foundation) exit criteria:** fresh clone runs `pnpm test` green ✅ · `contracts-v1` tagged ✅
-(local tag, commit `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
+**G0 (Foundation):** fresh clone runs `pnpm test` green ✅ · `contracts-v1` tagged ✅ (local tag, commit
+`a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
+
+**G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pending (W2) · each
+package green in CI: green locally, CI has never run · each worker demo-able alone: W0 and W1 only.
 
 ## Needs your attention
 
-1. **`physics-spec.md` v0.2 is not in the project.** Only `build-plan.md` is. W0 did not need it, but
-   W1 to W4 cannot start without it. Add it to the project and to the repo root (the plan's layout
-   puts it there).
-2. **Forecasts have no contract.** `TwinOutput` has no forecast field and the REST table has no
-   forecast endpoint, although W3 owns a forecast module and forecasts are "Should" scope. Decide
-   between an optional `forecast` block on `TwinOutput` or a `GET /api/assets/:id/forecast` endpoint
-   before W3. Details in `docs/contract-changes.md`, CC-001, open question 1.
-3. **Confirm the three defaults** (plan section 12, item 1): SSE, simulator as a separate process,
-   hot-spot is virtual. The contracts already assume all three; a "no" changes `sse.ts`,
-   `/api/ingest` or `Reading`.
-4. **Assign owners and dates** for ADR-7 (W2), ADR-8 (W3), ADR-9 (W4). They are listed as open in
-   `docs/adr/README.md`.
-5. **Decision I made for you:** the plan says Node 20+. I kept that, but only by pinning TypeScript
-   to 6.0 and Vitest to 4.1 (TypeScript 7 is not supported by `typescript-eslint`; Vitest 5 needs
-   Node 22.12+). If you would rather drop Node 20, Vitest 5 becomes available. See ADR-12.
+1. **Decide CC-002 before W6:** a blank thermal parameter (for example `k21` for any cooling mode except
+   ONAF) cannot be a null output, because `thermal.*` and `aging.*` are plain numbers in the frozen
+   contract. Recommended: keep the contract and make it a clear 422 at config time. Details in
+   `docs/contract-changes.md`.
+2. **Two small fixes to `physics-spec.md`:**
+   - Spec 2.4 prints R = 2.29. The golden test only passes with the exact ratio 160/70 = 2.2857 (with
+     2.29 it misses by 0.009 °C). Suggest the spec say so.
+   - Spec 3.2 says mixing 383 with 383.15 gives 1.016; computed 1.0154 (cosmetic).
+3. **Put `physics-spec.md` in the repo root.** It is in the Project, and the plan's layout puts it at the
+   repo root, but I did not copy it across (it is a document of yours, and long). The code cites it by
+   section number.
+4. **Forecasts have no contract** (still open from W0). Decide between an optional `forecast` block on
+   `TwinOutput` and a `GET /api/assets/:id/forecast` endpoint before W3. See CC-001, open question 1.
+5. **Confirm the three defaults** (plan section 12, item 1): SSE, simulator as a separate process,
+   hot-spot is virtual. The contracts assume all three.
+6. **Assign owners and dates** for ADR-7 (W2), ADR-8 (W3), ADR-9 (W4).
+7. **Node 20 pin (from W0):** kept by pinning TypeScript to 6.0 and Vitest to 4.1. See ADR-12.
 
 ## Job log
+
+Newest first.
+
+### W1: Core, thermal and aging (done 2026-11-25)
+
+**Built** (all in `packages/twin-core`; commit `072c3dc`)
+
+- `config/`: every parameter is `{ value, unit, source, tag }` with tag `verified` or `ours`. The spec
+  2.3 thermal table is kept as data with its blanks. Demo asset TR-01 (TUP, ONAF, outdoor) from spec 2.4,
+  loading limits from 2.6, aging constants from section 3. Readers return the blanks as
+  `<key>.unavailable` flags and never guess.
+- `thermal/`: exact exponential update (spec 2.1), steady state, steady-state initial state (2.5), virtual
+  hot-spot, top-oil residual, loading limits.
+- `aging/`: TUP and NORMAL aging factor, accumulation, LOL%, RUL, equivalent aging factor. The 273/383
+  pair is checked together at load time.
+- `thermal-aging.ts`: `advance(params, state, input, dtMin)` steps both, with aging integrated on
+  sub-steps of at most 1 minute (config, tag ours).
+- ADR-2 (thermal update form), ADR-6 (config with sources), CC-002 (proposal), `docs/status/w1.md`.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/twin-core test:coverage   # 73 tests, enforces 90% lines
+pnpm check                                    # everything
+```
+
+**Evidence**
+
+- **Golden test (spec 9.1): passes.** The five published steps match to 3.6e-7 °C, far inside three
+  decimals.
+- Steady state: K = 1 at 20 °C gives 98.1 °C hot-spot. K = 1.2 at 30 °C gives 62.5 K top-oil rise and
+  127.5 °C hot-spot (the AT7 numbers).
+- Aging: TUP gives 1 at 110 °C, 0.285 at 98.1 °C, 5.54 at 127.5 °C; NORMAL gives 1.259921 at 100 °C.
+- Spec 2.2's claim reproduced independently: explicit Euler is off by 6.22 K at 15-minute steps and
+  0.211 K at 1-minute steps (spec: about 6.2 and 0.21).
+- The tests catch real faults: I broke the model three ways (dropped `k11`, the rounded R = 2.29, a
+  hot-spot ignoring `dtheta_h2`) and each was caught. The model was restored afterwards.
+- Whole repo: format, lint, typecheck and 160 tests green; `twin-core` line coverage 100%.
+
+**Not verified**
+
+- **Only ONAF is usable.** The spec leaves `k21` blank for every other cooling mode, so those give
+  "unavailable". The spec also says the Table 2.3 column layout is unconfirmed. Not something W1 can fix.
+- **NORMAL paper life:** the spec gives 180,000 h only at the 110 °C reference. I applied it to NORMAL
+  paper as an assumption, tagged `ours` and flagged `aging.lNormal.assumedForNormalPaper`.
+- **Parameters are `verified` as far as the spec says.** Several are single-source (marked in each
+  `source` string), and the spec itself asks that they be checked against the standard. I could not open
+  the standards.
+- Not yet run inside the API or simulator (W5, W6). CI has never run.
+
+**Deviations from the plan**
+
+- R is derived from the two loss values (160 kW, 70 kW) instead of stored as 2.29.
+- Aging is integrated on 1-minute sub-steps while the temperatures use one exact step per tick (they give
+  identical temperatures; the sub-steps only affect aging). This is the plan's ADR-2 default.
+- No change to `packages/shared`.
+
+**No invented numbers.** Everything in config traces to a spec section. The only values that are
+`ours`: the 1-minute sub-step, the 0% initial life consumed, and L_normal for NORMAL paper.
 
 ### W0: Platform and contracts (done 2026-11-24)
 
@@ -109,6 +173,9 @@ year, tagged "ours" as part of the open ADR-7.
 
 ## Next job
 
-**W1 (thermal and aging) and W2 (gas analysis)** can run in parallel once `physics-spec.md` is
-available. W1's first proof point is the golden thermal test (spec 9.1, three decimals), and W5
-needs W1's thermal module early. Before W3 starts, resolve the forecast contract question above.
+**W2 (gas analysis)** is next in the solo order and has no blockers: status tables with their blanks,
+Duval Triangle 1 with the spec 9.3 vectors, IEC 60599 ratios, and ADR-7 (rate adaptation for online data).
+It reuses the config helpers from W1, so blank gas-table cells behave the same way.
+
+W5 (simulator) can also start now, since its plant model needs W1's `advance` with perturbed parameters.
+Before W3, resolve the forecast contract question; before W6, decide CC-002.
