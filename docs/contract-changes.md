@@ -52,3 +52,42 @@ where `contracts-v1` goes beyond or interprets the plan, so nothing is a surpris
    separate process, hot-spot is virtual. The contracts assume all three. A "no" changes `sse.ts`,
    `/api/ingest` or `Reading`.
 4. Batch ingest size limit and out-of-order handling are left to W6 (documented there).
+
+---
+
+## CC-002: blank thermal parameters cannot be a null output (W1, 2026-11-25), PROPOSED, NOT APPLIED
+
+No file in `packages/shared` was changed by W1. This entry asks for a decision.
+
+**Problem.** Build plan section 6 says a blank parameter makes the dependent output `null` plus a
+flag, and AT10 tests that. In `TwinOutput`, `thermal.topOilModelC`, `thermal.hotSpotC`,
+`aging.faa`, `aging.lolPct` and `aging.rulHours` are plain numbers, so a blank thermal or aging
+parameter has nowhere to go. It is reachable: spec 2.3 leaves `k21` blank for every cooling mode
+except ONAF, so choosing ONAN, OF and so on makes the thermal model unavailable. The DGA and PD
+fields are already nullable; only thermal and aging are not.
+
+**What W1 does today.** The readers return `{ ok: false, missing, flags }` (for example
+`thermal.k21.unavailable`) and never guess. `requireResolved` turns that into
+`UnavailableParameterError` (HTTP 422).
+
+**Options**
+
+1. **Keep the contract; treat blank thermal parameters as a startup error.** The API refuses to
+   create a twin for that config and returns 422 with the flag. Nothing breaks downstream. AT10 is
+   then met for DGA and PD cells, and for thermal cells as "clear error, no crash", not as a null.
+2. **Make the five fields nullable** (or make `thermal` and `aging` nullable as objects). AT10 is met
+   for every cell. Cost: every consumer (W5 to W8) must handle null hot-spot, and the health score
+   needs a rule for a missing hot-spot.
+
+**Recommendation:** option 1 now. The demo asset has no blanks, the only blank-prone choice is a
+cooling mode the spec itself cannot parameterise, and option 2 can still be added later as an
+additive change. Decide before W6 starts.
+
+**Also noted, no action needed**
+
+- The flag `aging.lNormal.assumedForNormalPaper` is produced by `resolveAgingParams` for NORMAL
+  paper. W3 or W6 should copy it into `TwinOutput.flags`.
+- Cooling, paper type and the other `AssetConfig` selectors are still plain strings in the contract.
+  `twin-core` validates `cooling` against the eight spec 2.3 columns
+  (`ONAN_DIST, ONAN, ONAN_RESTRICTED, ONAF, ONAF_RESTRICTED, OF, OF_RESTRICTED, OD`) and throws
+  `ValidationError` otherwise, so narrowing the schema to an enum is optional, not required.
