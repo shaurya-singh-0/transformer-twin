@@ -1,0 +1,155 @@
+{
+  "$comment": "Generated from physics-spec.md v0.2 section 4.1 (C57.104-2019), 4.3 (Duval Triangle 1), and 4.4 (IEC 60599). Blanks are preserved as null; never fill from memory.",
+  "specVersion": "0.2",
+  "c57_104_2019": {
+    "sources": {
+      "table1": "physics-spec.md 4.1, Table 1 (90th percentile, ppm, Status 1 -> 2) [S4, S19, S20]",
+      "table2": "physics-spec.md 4.1, Table 2 (95th percentile, ppm, Status 2 -> 3) [S4, S19, S20]; only O2/N2 <= 0.2 unknown and 1-9 yr confirmed",
+      "table3": "physics-spec.md 4.1, Table 3 (change since previous sample, ppm) [S4, S19, S20]; O2/N2 > 0.2 is blank",
+      "table4": "physics-spec.md 4.1, Table 4 (gassing rate, ppm/year) [S4, S19, S20]; CO and CO2 for O2/N2 > 0.2 are blank"
+    },
+    "o2n2Bases": ["le_0.2", "gt_0.2"],
+    "ageClasses": ["unknown", "1_to_9", "10_to_30", "gt_30"],
+    "ratePeriods": ["4_to_9_mo", "10_to_24_mo"],
+    "table1": {
+      "H2": {
+        "le_0.2": { "unknown": 80, "1_to_9": 75, "10_to_30": 75, "gt_30": 100 },
+        "gt_0.2": { "unknown": 40, "1_to_9": 40, "10_to_30": 40, "gt_30": 40 }
+      },
+      "CH4": {
+        "le_0.2": { "unknown": 90, "1_to_9": 45, "10_to_30": 90, "gt_30": 110 },
+        "gt_0.2": { "unknown": 20, "1_to_9": 20, "10_to_30": 20, "gt_30": 20 }
+      },
+      "C2H6": {
+        "le_0.2": { "unknown": 90, "1_to_9": 30, "10_to_30": 90, "gt_30": 150 },
+        "gt_0.2": { "unknown": 15, "1_to_9": 15, "10_to_30": 15, "gt_30": 15 }
+      },
+      "C2H4": {
+        "le_0.2": { "unknown": 50, "1_to_9": 20, "10_to_30": 50, "gt_30": 90 },
+        "gt_0.2": { "unknown": null, "1_to_9": 25, "10_to_30": 60, "gt_30": 60 }
+      },
+      "C2H2": {
+        "le_0.2": { "unknown": 1, "1_to_9": 1, "10_to_30": 1, "gt_30": 1 },
+        "gt_0.2": { "unknown": 2, "1_to_9": 2, "10_to_30": 2, "gt_30": 2 }
+      },
+      "CO": {
+        "le_0.2": { "unknown": 900, "1_to_9": 900, "10_to_30": 900, "gt_30": 900 },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "CO2": {
+        "le_0.2": { "unknown": 9000, "1_to_9": 5000, "10_to_30": 10000, "gt_30": 10000 },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      }
+    },
+    "table2": {
+      "H2": {
+        "le_0.2": { "unknown": 200, "1_to_9": 200, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "CH4": {
+        "le_0.2": { "unknown": 150, "1_to_9": 100, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "C2H6": {
+        "le_0.2": { "unknown": 175, "1_to_9": 70, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "C2H4": {
+        "le_0.2": { "unknown": 100, "1_to_9": 40, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "C2H2": {
+        "le_0.2": { "unknown": 2, "1_to_9": 2, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "CO": {
+        "le_0.2": { "unknown": 1100, "1_to_9": 1100, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      },
+      "CO2": {
+        "le_0.2": { "unknown": 12500, "1_to_9": 7000, "10_to_30": null, "gt_30": null },
+        "gt_0.2": { "unknown": null, "1_to_9": null, "10_to_30": null, "gt_30": null }
+      }
+    },
+    "table3": {
+      "H2": { "le_0.2": 40, "gt_0.2": null },
+      "CH4": { "le_0.2": 30, "gt_0.2": null },
+      "C2H6": { "le_0.2": 25, "gt_0.2": null },
+      "C2H4": { "le_0.2": 20, "gt_0.2": null },
+      "C2H2": { "le_0.2": "any_increase", "gt_0.2": null },
+      "CO": { "le_0.2": 250, "gt_0.2": null },
+      "CO2": { "le_0.2": 2500, "gt_0.2": null }
+    },
+    "table4": {
+      "H2": {
+        "le_0.2": { "4_to_9_mo": 50, "10_to_24_mo": 20 },
+        "gt_0.2": { "4_to_9_mo": 25, "10_to_24_mo": 10 }
+      },
+      "CH4": {
+        "le_0.2": { "4_to_9_mo": 15, "10_to_24_mo": 10 },
+        "gt_0.2": { "4_to_9_mo": 4, "10_to_24_mo": 3 }
+      },
+      "C2H6": {
+        "le_0.2": { "4_to_9_mo": 15, "10_to_24_mo": 9 },
+        "gt_0.2": { "4_to_9_mo": 3, "10_to_24_mo": 2 }
+      },
+      "C2H4": {
+        "le_0.2": { "4_to_9_mo": 10, "10_to_24_mo": 7 },
+        "gt_0.2": { "4_to_9_mo": 7, "10_to_24_mo": 5 }
+      },
+      "C2H2": {
+        "le_0.2": { "4_to_9_mo": "any_increasing_rate", "10_to_24_mo": "any_increasing_rate" },
+        "gt_0.2": { "4_to_9_mo": "any_increasing_rate", "10_to_24_mo": "any_increasing_rate" }
+      },
+      "CO": {
+        "le_0.2": { "4_to_9_mo": 200, "10_to_24_mo": 100 },
+        "gt_0.2": { "4_to_9_mo": null, "10_to_24_mo": null }
+      },
+      "CO2": {
+        "le_0.2": { "4_to_9_mo": 1750, "10_to_24_mo": 1000 },
+        "gt_0.2": { "4_to_9_mo": null, "10_to_24_mo": null }
+      }
+    }
+  },
+  "iec_60599": {
+    "source": "physics-spec.md 4.4: IEC 60599 ratio table (earlier-edition copies; 2022 edition unverified) [S25, S26]",
+    "cases": [
+      {
+        "case": "PD",
+        "c2h2ToC2h4": null,
+        "ch4ToH2": { "op": "lt", "value": 0.1 },
+        "c2h4ToC2h6": { "op": "lt", "value": 0.2 }
+      },
+      {
+        "case": "D1",
+        "c2h2ToC2h4": { "op": "gt", "value": 1 },
+        "ch4ToH2": { "op": "range", "min": 0.1, "max": 0.5 },
+        "c2h4ToC2h6": { "op": "gt", "value": 1 }
+      },
+      {
+        "case": "D2",
+        "c2h2ToC2h4": { "op": "range", "min": 0.6, "max": 2.5 },
+        "ch4ToH2": { "op": "range", "min": 0.1, "max": 1 },
+        "c2h4ToC2h6": { "op": "gt", "value": 2 }
+      },
+      {
+        "case": "T1",
+        "c2h2ToC2h4": null,
+        "ch4ToH2": { "op": "gt", "value": 1 },
+        "c2h4ToC2h6": { "op": "lt", "value": 1 }
+      },
+      {
+        "case": "T2",
+        "c2h2ToC2h4": { "op": "lt", "value": 0.1 },
+        "ch4ToH2": { "op": "gt", "value": 1 },
+        "c2h4ToC2h6": { "op": "range", "min": 1, "max": 4 }
+      },
+      {
+        "case": "T3",
+        "c2h2ToC2h4": { "op": "lt", "value": 0.2 },
+        "ch4ToH2": { "op": "gt", "value": 1 },
+        "c2h4ToC2h6": { "op": "gt", "value": 4 }
+      }
+    ]
+  }
+}

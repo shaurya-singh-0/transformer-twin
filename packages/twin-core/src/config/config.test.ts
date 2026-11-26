@@ -1,16 +1,28 @@
 import {
   AssetConfigSchema,
+  GAS_KEYS,
   isUnavailable,
   UnavailableParameterError,
   ValidationError,
 } from '@twin/shared';
 import { describe, expect, it } from 'vitest';
+import { resolveDgaParams } from '../dga/params';
 import { resolveThermalParams } from '../thermal/params';
 import {
+  AGE_CLASSES,
   buildAssetConfig,
   COOLING_MODES,
   createDemoAssetConfig,
+  DGA_ANY_INCREASE,
+  DGA_ANY_INCREASING_RATE,
+  DGA_RATE_PERIODS,
+  dgaTableKey,
+  dgaTableParams,
+  isAgeClass,
   isCoolingMode,
+  isDgaRatePeriod,
+  isO2N2Basis,
+  O2N2_BASES,
   ours,
   requireResolved,
   resolveNumbers,
@@ -118,7 +130,13 @@ describe('demo asset (spec 2.4 and 10)', () => {
       .filter(([, p]) => p.tag === 'ours')
       .map(([k]) => k)
       .sort();
-    expect(oursKeys).toEqual(['aging.initialLifeConsumedPct', 'thermal.maxSubstepMin']);
+    expect(oursKeys).toEqual([
+      'aging.initialLifeConsumedPct',
+      'dga.ratePeriod',
+      'dga.rateWindowSamples',
+      'dga.rateZScore',
+      'thermal.maxSubstepMin',
+    ]);
   });
 
   it('derives R and the hot-spot gradient from the spec 2.4 inputs', () => {
@@ -200,5 +218,74 @@ describe('blank parameters (AT10)', () => {
     );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.flags).toEqual(['thermal.tauOMin.unavailable']);
+  });
+});
+
+describe('DGA tables (spec 4.1)', () => {
+  it('validates o2n2Basis, ageClass, and ratePeriod selectors', () => {
+    expect(O2N2_BASES).toEqual(['le_0.2', 'gt_0.2']);
+    expect(AGE_CLASSES).toEqual(['unknown', '1_to_9', '10_to_30', 'gt_30']);
+    expect(DGA_RATE_PERIODS).toEqual(['4_to_9_mo', '10_to_24_mo']);
+    expect(isO2N2Basis('le_0.2')).toBe(true);
+    expect(isO2N2Basis('bad')).toBe(false);
+    expect(isAgeClass('unknown')).toBe(true);
+    expect(isAgeClass('bad')).toBe(false);
+    expect(isDgaRatePeriod('4_to_9_mo')).toBe(true);
+    expect(isDgaRatePeriod('bad')).toBe(false);
+
+    expect(() => dgaTableParams('bad', 'unknown')).toThrow(ValidationError);
+    expect(() => dgaTableParams('le_0.2', 'bad')).toThrow(ValidationError);
+    expect(() => dgaTableParams('le_0.2', 'unknown', 'bad')).toThrow(ValidationError);
+  });
+
+  it('has all four tables confirmed for default le_0.2 + unknown age', () => {
+    const p = dgaTableParams('le_0.2', 'unknown', '4_to_9_mo');
+    expect(p[dgaTableKey(1, 'H2')]?.value).toBe(80);
+    expect(p[dgaTableKey(2, 'H2')]?.value).toBe(200);
+    expect(p[dgaTableKey(3, 'H2')]?.value).toBe(40);
+    expect(p[dgaTableKey(4, 'H2')]?.value).toBe(50);
+    expect(p[dgaTableKey(3, 'C2H2')]?.value).toBe(DGA_ANY_INCREASE);
+    expect(p[dgaTableKey(4, 'C2H2')]?.value).toBe(DGA_ANY_INCREASING_RATE);
+
+    for (const gas of GAS_KEYS) {
+      for (const table of [1, 2, 3, 4] as const) {
+        expect(isUnavailable(p[dgaTableKey(table, gas)]!)).toBe(false);
+      }
+    }
+  });
+
+  it('preserves blank cells in Table 1, 2, 3, and 4 as unavailable', () => {
+    const leOld = dgaTableParams('le_0.2', '10_to_30');
+    for (const gas of GAS_KEYS) {
+      expect(isUnavailable(leOld[dgaTableKey(2, gas)]!)).toBe(true);
+      expect(isUnavailable(leOld[dgaTableKey(1, gas)]!)).toBe(false);
+    }
+
+    const gtUnk = dgaTableParams('gt_0.2', 'unknown');
+    expect(isUnavailable(gtUnk[dgaTableKey(1, 'C2H4')]!)).toBe(true);
+    expect(isUnavailable(gtUnk[dgaTableKey(1, 'CO')]!)).toBe(true);
+    expect(isUnavailable(gtUnk[dgaTableKey(1, 'CO2')]!)).toBe(true);
+    expect(gtUnk[dgaTableKey(1, 'C2H2')]?.value).toBe(2);
+    expect(isUnavailable(gtUnk[dgaTableKey(3, 'H2')]!)).toBe(true);
+    expect(isUnavailable(gtUnk[dgaTableKey(4, 'CO')]!)).toBe(true);
+    expect(isUnavailable(gtUnk[dgaTableKey(4, 'CO2')]!)).toBe(true);
+    expect(gtUnk[dgaTableKey(4, 'H2')]?.value).toBe(25);
+  });
+
+  it('supports 10-24 mo Table 4 rate column', () => {
+    const p = dgaTableParams('le_0.2', '1_to_9', '10_to_24_mo');
+    expect(p[dgaTableKey(4, 'H2')]?.value).toBe(20);
+    expect(p[dgaTableKey(4, 'CH4')]?.value).toBe(10);
+    expect(p[dgaTableKey(4, 'C2H6')]?.value).toBe(9);
+    expect(p[dgaTableKey(4, 'C2H4')]?.value).toBe(7);
+    expect(p[dgaTableKey(4, 'CO')]?.value).toBe(100);
+    expect(p[dgaTableKey(4, 'CO2')]?.value).toBe(1000);
+  });
+
+  it('resolveDgaParams reports column-level unavailable flags without crashing', () => {
+    const cfg = buildAssetConfig({ o2n2Basis: 'le_0.2', ageClass: '10_to_30' });
+    const resolved = resolveDgaParams(cfg);
+    expect(resolved.columnUnavailableFlags).toEqual(['dga.table2.col.unavailable']);
+    expect(resolved.thresholds.H2.ok).toBe(false);
   });
 });

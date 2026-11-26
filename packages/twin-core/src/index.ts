@@ -14,3 +14,4 @@ export * from './config';
 export * from './thermal';
 export * from './aging';
 export * from './thermal-aging';
+export * from './dga';

@@ -7,6 +7,7 @@
  * defines them.
  */
 import type { AssetConfig, ConfigParam, PaperType } from '@twin/shared';
+import { dgaRateConfigParams, dgaTableParams } from './dga-table';
 import { ours, verified } from './params';
 import { thermalTableParams } from './thermal-table';
 
@@ -126,31 +127,40 @@ export interface AssetOptions {
   /** One of `COOLING_MODES`. */
   cooling?: string;
   installation?: string;
+  /** One of `O2N2_BASES`. */
   o2n2Basis?: string;
+  /** One of `AGE_CLASSES`. */
   ageClass?: string;
+  /** One of `DGA_RATE_PERIODS`. */
+  ratePeriod?: string;
 }
 
 /**
- * Builds an asset configuration. Thermal table parameters follow the cooling mode;
- * if the mode has blank cells (everything except ONAF has a blank k21) those
- * parameters are unavailable and `resolveThermalParams` reports them.
+ * Builds an asset configuration. Thermal and DGA table parameters follow the
+ * selected cooling mode, O2/N2 basis, and age class; blank spec cells are
+ * preserved as `unavailable` and reported by parameter resolvers.
  */
 export function buildAssetConfig(options: AssetOptions = {}): AssetConfig {
   const paperType = options.paperType ?? 'TUP';
   const cooling = options.cooling ?? 'ONAF';
+  const o2n2Basis = options.o2n2Basis ?? 'le_0.2';
+  const ageClass = options.ageClass ?? 'unknown';
+  const ratePeriod = options.ratePeriod ?? '4_to_9_mo';
   return {
     assetId: options.assetId ?? 'TR-01',
     name: options.name ?? 'Transformer TR-01 (simulated)',
     paperType,
     cooling,
     installation: options.installation ?? 'outdoor',
-    o2n2Basis: options.o2n2Basis ?? 'le_0.2',
-    ageClass: options.ageClass ?? 'unknown',
+    o2n2Basis,
+    ageClass,
     params: {
       ...thermalTableParams(cooling),
       ...demoAssetParams(),
       ...agingParams(paperType),
       ...limitParams(),
+      ...dgaTableParams(o2n2Basis, ageClass, ratePeriod),
+      ...dgaRateConfigParams(),
     },
   };
 }
