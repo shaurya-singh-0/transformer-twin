@@ -14,3 +14,4 @@ RUN pnpm install --frozen-lockfile
 
 # Shell form so $APP is expanded at run time.
 CMD pnpm --filter @twin/$APP start
+# W9 TODO: switch to exec-form CMD + entrypoint so SIGTERM reaches node.
