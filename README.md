@@ -4,13 +4,14 @@ A web app that shows the live condition of one simulated power transformer (TR-0
 physics-based model, with alerts, history, replay and a what-if simulator. Every number can explain
 itself (formula, standard, thresholds).
 
-> **Status: work in progress.** W0 (platform and contracts) is done. The twin, simulator, API and
-> dashboard are still stubs. W9 replaces this README with the full version. Track progress in
+> **Status: work in progress.** W0 (platform and contracts) and W1 (thermal + aging, golden thermal
+> test passing) are done. W2 (DGA) has not started. The simulator, API and dashboard are still
+> stubs. W9 replaces this README with the full version. Track progress in
 > [`project.md`](./project.md).
 
 ## Quick start
 
-Requires Node 20.19 or newer and pnpm 10 (`corepack enable` installs the pinned version).
+Requires Node 22.22.1 or newer and pnpm 10 (`corepack enable` installs the pinned version).
 
 ```sh
 pnpm install
@@ -50,6 +51,8 @@ docs/                ADRs, status notes, contract changes, research note        
 
 ## For builders
 
+- Physics spec and build plan: [`physics-spec.md`](./physics-spec.md) and
+  [`build-plan.md`](./build-plan.md).
 - Contracts live in `packages/shared`. Changes need an entry in
   [`docs/contract-changes.md`](./docs/contract-changes.md).
 - Use `@twin/shared/mocks` and `packages/shared/fixtures/*.json` to work against mock data. These
