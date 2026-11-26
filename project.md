@@ -3,7 +3,7 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-25 · **Repo:** `transformer-twin/` · **Current phase:** P1 Build in parallel (W1 done)
+**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P1 Build in parallel (W2 done)
 
 ## Where we are
 
@@ -11,7 +11,7 @@ for physics it is `physics-spec.md` v0.2.
 | --- | ----------------------------------- | ----------- | ------------------------------------------- |
 | W0  | Platform and contracts              | **Done**    | G0 criteria met, awaiting your review       |
 | W1  | Core: thermal and aging             | **Done**    | Golden thermal test passes (a G1 criterion) |
-| W2  | Core: gas analysis                  | Not started | Ready (spec is in the Project)              |
+| W2  | Core: gas analysis                  | **Done**    | Duval vectors & status tests pass (G1)      |
 | W3  | Core: PD, health, forecast, explain | Not started | Needs a forecast contract decision          |
 | W4  | Core: alert engine                  | Not started | Ready                                       |
 | W5  | Simulator                           | Not started | Unblocked: W1 thermal and aging are in      |
@@ -23,8 +23,8 @@ for physics it is `physics-spec.md` v0.2.
 **G0 (Foundation):** fresh clone runs `pnpm test` green ✅ · `contracts-v1` tagged ✅ (local tag, commit
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
 
-**G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pending (W2) · each
-package green in CI: green locally, CI has never run · each worker demo-able alone: W0 and W1 only.
+**G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pass ✅ · each
+package green in CI: green locally (`twin-core` and `shared`), CI has never run · each worker demo-able alone: W0, W1, and W2 only.
 
 ## Needs your attention
 
@@ -55,6 +55,46 @@ package green in CI: green locally, CI has never run · each worker demo-able al
 ## Job log
 
 Newest first.
+
+### W2: Core, gas analysis (done 2026-11-26)
+
+**Built** (all in `packages/twin-core`)
+
+- `config/dga-tables.json` and `config/dga-table.ts`: C57.104-2019 Tables 1 to 4 (all columns/rows
+  from `physics-spec.md` 4.1 with blanks preserved as `null` / `unavailable`) plus IEC 60599 ratio
+  table (4.4) and ADR-7 online rate parameters wired into `buildAssetConfig`.
+- `dga/params.ts`: per-gas threshold resolution preserving blanks as `unavailable` per gas.
+- `dga/tdcg.ts`: Total Dissolved Combustible Gas (`H2 + CH4 + C2H6 + C2H4 + C2H2 + CO`, excluding
+  `CO2`), returning `null` when any combustible gas is missing.
+- `dga/duval.ts`: Duval Triangle 1 percentages and classifier (`PD` checked before `T1`, all 7 zones).
+- `dga/iec.ts`: IEC 60599 ratio classifier driven by `dga-tables.json`, including dual `['D1', 'D2']`.
+- `dga/rate.ts`: trailing-window OLS regression in `ppm/year` with slope SE and residual SE.
+- `dga/status.ts` and `dga/model.ts`: C57.104-2019 Tables 1–4 status engine, `stepDga` with
+  JSON-safe `DgaState`, hold-last-value on unsampled ticks, dropout flags, and normal-status gating.
+- ADR-7 (`docs/adr/0007-dga-rate-adaptation.md`), `docs/status/w2.md`.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/twin-core test:coverage   # 106 tests, 99.73% line coverage
+```
+
+**Evidence**
+
+- All 6 Duval Triangle 1 test vectors from `physics-spec.md` 9.3 pass.
+- All 6 IEC 60599 cases plus the dual `['D1', 'D2']` overlap pass.
+- Every C57.104-2019 status path (1, 2, 3) and blank-cell `null` + flag behavior tested.
+- `twin-core`: 106 tests passing, 99.73% line coverage; `shared`: 80 tests passing; format, lint,
+  and workspace typecheck clean.
+
+**Not verified**
+
+- Blank C57.104-2019 cells and IEC 60599:2022 remain unverified in `physics-spec.md`.
+- Not yet wired into `TwinCoreApi` (`createTwin`, W3) or simulator (`apps/simulator`, W5).
+
+**Deviations from the plan**
+
+- No change to `packages/shared`. `o2n2Basis` and `ageClass` are validated in `twin-core`.
 
 ### W1: Core, thermal and aging (done 2026-11-25)
 
@@ -179,9 +219,5 @@ year, tagged "ours" as part of the open ADR-7.
 
 ## Next job
 
-**W2 (gas analysis)** is next in the solo order and has no blockers: status tables with their blanks,
-Duval Triangle 1 with the spec 9.3 vectors, IEC 60599 ratios, and ADR-7 (rate adaptation for online data).
-It reuses the config helpers from W1, so blank gas-table cells behave the same way.
-
-W5 (simulator) can also start now, since its plant model needs W1's `advance` with perturbed parameters.
-Before W3, resolve the forecast contract question; before W6, decide CC-002.
+**W3 (PD, health, forecast, explain)** and **W4 (alert engine)** and **W5 (simulator)** are next.
+Resolve the forecast contract question before W3 starts; decide CC-002 before W6.
