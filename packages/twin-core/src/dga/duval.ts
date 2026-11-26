@@ -1,7 +1,7 @@
 /**
  * Duval Triangle 1 fault-zone classifier, physics-spec.md section 4.3.
  */
-import type { DuvalZone } from '@twin/shared';
+import { type DuvalZone, ValidationError } from '@twin/shared';
 
 export interface DuvalPercentages {
   ch4Pct: number;
@@ -37,8 +37,22 @@ export function duvalPercentages(
   ) {
     return null;
   }
+  if (
+    !Number.isFinite(ch4) ||
+    ch4 < 0 ||
+    !Number.isFinite(c2h4) ||
+    c2h4 < 0 ||
+    !Number.isFinite(c2h2) ||
+    c2h2 < 0
+  ) {
+    throw new ValidationError('Duval Triangle 1 gas concentrations must be finite numbers >= 0', {
+      ch4,
+      c2h4,
+      c2h2,
+    });
+  }
   const s = ch4 + c2h4 + c2h2;
-  if (!(s > 0) || !Number.isFinite(s)) {
+  if (!(s > 0)) {
     return null;
   }
   return {
@@ -57,6 +71,16 @@ export function duvalPercentages(
  */
 export function classifyDuvalZone(p: DuvalPercentages): DuvalZone {
   const { ch4Pct, c2h4Pct, c2h2Pct } = p;
+  if (
+    !Number.isFinite(ch4Pct) ||
+    ch4Pct < 0 ||
+    !Number.isFinite(c2h4Pct) ||
+    c2h4Pct < 0 ||
+    !Number.isFinite(c2h2Pct) ||
+    c2h2Pct < 0
+  ) {
+    throw new ValidationError('Duval Triangle 1 percentages must be finite numbers >= 0', { ...p });
+  }
   if (ch4Pct >= 98) return 'PD';
   if (c2h4Pct < 20 && c2h2Pct < 4) return 'T1';
   if (c2h4Pct >= 20 && c2h4Pct < 50 && c2h2Pct < 4) return 'T2';

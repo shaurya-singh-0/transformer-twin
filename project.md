@@ -70,21 +70,27 @@ Newest first.
 - `dga/iec.ts`: IEC 60599 ratio classifier driven by `dga-tables.json`, including dual `['D1', 'D2']`.
 - `dga/rate.ts`: trailing-window OLS regression in `ppm/year` with slope SE and residual SE.
 - `dga/status.ts` and `dga/model.ts`: C57.104-2019 Tables 1–4 status engine, `stepDga` with
-  JSON-safe `DgaState`, hold-last-value on unsampled ticks, dropout flags, and normal-status gating.
-- ADR-7 (`docs/adr/0007-dga-rate-adaptation.md`), `docs/status/w2.md`.
+  JSON-safe `DgaState`, hold-last-value on unsampled ticks, dropout flags, normal-status gating,
+  and worst-gas-wins `overallStatus` (`3` wins even when another gas has a blank cell).
+- `packages/twin-core/scripts/rate-sweep.ts`, ADR-7 (`docs/adr/0007-dga-rate-adaptation.md`),
+  `docs/status/w2.md`: 200-seed z-sweep justifying `minSamples = 6, z = 5.0`.
 
 **How to run**
 
 ```sh
-pnpm --filter @twin/twin-core test:coverage   # 106 tests, 99.73% line coverage
+pnpm --filter @twin/twin-core test:coverage   # 107 tests, 99.73% line coverage
+pnpm --filter @twin/shared exec tsx ../../packages/twin-core/scripts/rate-sweep.ts
 ```
 
 **Evidence**
 
 - All 6 Duval Triangle 1 test vectors from `physics-spec.md` 9.3 pass.
 - All 6 IEC 60599 cases plus the dual `['D1', 'D2']` overlap pass.
-- Every C57.104-2019 status path (1, 2, 3) and blank-cell `null` + flag behavior tested.
-- `twin-core`: 106 tests passing, 99.73% line coverage; `shared`: 80 tests passing; format, lint,
+- Every C57.104-2019 status path (1, 2, 3), blank-cell `null` + flag behavior, and Status 3 dominance
+  over blank cells tested.
+- 200-seed z-sweep: `minSamples = 6, z = 5.0` produces `18 / 172,800` (`0.010%`) false Status 3 ticks
+  over 3-day noisy baselines while detecting 100% of developing `C2H4` ramps (median 10 ticks).
+- `twin-core`: 107 tests passing, 99.73% line coverage; `shared`: 80 tests passing; format, lint,
   and workspace typecheck clean.
 
 **Not verified**

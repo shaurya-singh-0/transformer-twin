@@ -181,7 +181,13 @@ export function stepDga(
     addFlag('dga.sample.missing');
   }
 
-  const overallStatus: DgaStatus | null = !anySampled || anyStatusNull ? null : worstStatus;
+  const overallStatus: DgaStatus | null = !anySampled
+    ? null
+    : worstStatus === 3
+      ? 3 // Worst gas wins even when another gas has a blank/unavailable cell.
+      : anyStatusNull
+        ? null
+        : worstStatus;
   const tdcg = computeTdcg(latestPpm);
   const duvalClassification = classifyDuvalTriangle1(latestPpm.CH4, latestPpm.C2H4, latestPpm.C2H2);
   const { ratios: iecRatios, cases: rawIecCases } = classifyIec60599(latestPpm);

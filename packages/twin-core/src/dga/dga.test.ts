@@ -162,6 +162,13 @@ describe('stepDga end-to-end (AT1, AT3, AT4, AT10)', () => {
     expect(res.dga.overallStatus).toBeNull();
     expect(res.flags).toContain('dga.table2.H2.unavailable');
 
+    // Worst gas wins when Status 3 is present even if another gas has a blank cell
+    const arcingWithBlankH2 = stepDga(blankParams, createDgaState(), makeArcingReading().gas, 5);
+    expect(arcingWithBlankH2.dga.perGas.H2?.status).toBeNull();
+    expect(arcingWithBlankH2.dga.perGas.C2H2?.status).toBe(3);
+    expect(arcingWithBlankH2.dga.overallStatus).toBe(3);
+    expect(arcingWithBlankH2.flags).toContain('dga.table2.H2.unavailable');
+
     const gtParams = resolveDgaParams(
       buildAssetConfig({ o2n2Basis: 'gt_0.2', ageClass: 'unknown' }),
     );

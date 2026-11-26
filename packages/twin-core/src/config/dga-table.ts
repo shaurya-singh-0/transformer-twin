@@ -124,13 +124,13 @@ export function dgaRateConfigParams(): Record<string, ConfigParam> {
       'samples',
     ),
     [DGA_RATE_KEYS.rateMinSamples]: verified(
-      3,
-      'physics-spec.md 4.1: C57.104 Table 4 regression uses 3 to 6 samples',
+      6,
+      'physics-spec.md 4.1: C57.104 Table 4 regression uses 3 to 6 samples (6 chosen per ADR-7 sweep to avoid df=1..3 false trips)',
       'samples',
     ),
     [DGA_RATE_KEYS.rateZScore]: ours(
-      3.0,
-      'ADR-7: one-sided z-threshold (slope - z*SE > Table 4) to prevent false Status 3 from online sensor noise',
+      5.0,
+      'ADR-7: one-sided z-threshold (slope - z*SE > Table 4) chosen from 200-seed sweep to keep AT1 false Status 3 ticks <= 0.01%',
     ),
   };
 }

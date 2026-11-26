@@ -1,3 +1,4 @@
+import { ValidationError } from '@twin/shared';
 import { describe, expect, it } from 'vitest';
 import { classifyDuvalTriangle1, classifyDuvalZone, duvalPercentages } from './duval';
 
@@ -31,6 +32,14 @@ describe('Duval Triangle 1 (spec 4.3 & 9.3)', () => {
     expect(duvalPercentages(null, 10, 5)).toBeNull();
     expect(duvalPercentages(10, undefined, 5)).toBeNull();
     expect(classifyDuvalTriangle1(0, 0, 0)).toBeNull();
+  });
+
+  it('rejects negative or non-finite inputs', () => {
+    expect(() => classifyDuvalTriangle1(-1, 10, 5)).toThrow(ValidationError);
+    expect(() => duvalPercentages(10, Number.NaN, 5)).toThrow(ValidationError);
+    expect(() => classifyDuvalZone({ ch4Pct: -1, c2h4Pct: 50, c2h2Pct: 51 })).toThrow(
+      ValidationError,
+    );
   });
 
   it('computes exact percentages summing to 100', () => {
