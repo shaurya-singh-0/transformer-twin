@@ -36,15 +36,21 @@ package green in CI: green locally, CI has never run · each worker demo-able al
    - Spec 2.4 prints R = 2.29. The golden test only passes with the exact ratio 160/70 = 2.2857 (with
      2.29 it misses by 0.009 °C). Suggest the spec say so.
    - Spec 3.2 says mixing 383 with 383.15 gives 1.016; computed 1.0154 (cosmetic).
-3. **Put `physics-spec.md` in the repo root.** It is in the Project, and the plan's layout puts it at the
-   repo root, but I did not copy it across (it is a document of yours, and long). The code cites it by
-   section number.
+3. **Done (2026-11-26): `physics-spec.md` v0.2 and `build-plan.md` v1.0 copied into the repo root**
+   and linked from `README.md`.
 4. **Forecasts have no contract** (still open from W0). Decide between an optional `forecast` block on
    `TwinOutput` and a `GET /api/assets/:id/forecast` endpoint before W3. See CC-001, open question 1.
 5. **Confirm the three defaults** (plan section 12, item 1): SSE, simulator as a separate process,
    hot-spot is virtual. The contracts assume all three.
 6. **Assign owners and dates** for ADR-7 (W2), ADR-8 (W3), ADR-9 (W4).
-7. **Node 20 pin (from W0):** kept by pinning TypeScript to 6.0 and Vitest to 4.1. See ADR-12.
+7. **Node floor raised to `>=22.22.1` (2026-11-26):** `lint-staged@17.6.2` in `pnpm-lock.yaml` requires
+   `node >=22.22.1`, which broke pre-commit hooks and CI on Node 20. Raised `engines.node`, `.nvmrc`,
+   `README.md`, and CI matrix to Node `22.22.1` / `22` (see updated ADR-12).
+8. **`handoff.md` §5 corrected (2026-11-26):** earlier draft claimed W2 was in progress (154 tests,
+   ADR-7 z-sweep). Verified `packages/twin-core/src/dga/` contains only `.gitkeep`. Treat future
+   handoff updates as unverified until confirmed in the repo.
+9. **ADRs 1, 3, 4, 5 added & index updated (2026-11-26):** documented build-plan §2.5 defaults and
+   listed ADR-7/8/9 as `Proposed (W2/W3/W4 pending)` in `docs/adr/README.md`.
 
 ## Job log
 
