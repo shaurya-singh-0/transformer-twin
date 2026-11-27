@@ -148,11 +148,11 @@ describe('simulator HTTP control (in-process handler)', () => {
     expect(spRes.status).toBe(200);
     expect(SimStatusSchema.parse(JSON.parse(spRes.body)).ticksPerSecond).toBe(30);
 
-    const stepRes = await invokeHandler(ctrl, 'POST', '/api/sim/step', { count: 1 });
+    const stepRes = await invokeHandler(ctrl, 'POST', apiPaths.simStep, { count: 1 });
     expect(stepRes.status).toBe(200);
     expect(postedSingles).toHaveLength(1);
 
-    const ffRes = await invokeHandler(ctrl, 'POST', '/api/sim/fast-forward', { ticks: 12 });
+    const ffRes = await invokeHandler(ctrl, 'POST', apiPaths.simFastForward, { ticks: 12 });
     expect(ffRes.status).toBe(200);
     const ffBody = JSON.parse(ffRes.body) as {
       count: number;
@@ -163,7 +163,7 @@ describe('simulator HTTP control (in-process handler)', () => {
     expect(ffBody.accepted).toBe(12);
     expect(postedBatches[0]?.readings).toHaveLength(12);
 
-    const truthRes = await invokeHandler(ctrl, 'GET', '/api/sim/truth?limit=5');
+    const truthRes = await invokeHandler(ctrl, 'GET', `${apiPaths.simTruth}?limit=5`);
     expect(truthRes.status).toBe(200);
     const truthBody = JSON.parse(truthRes.body) as {
       latest: { trueHotSpotC: number };
@@ -199,12 +199,12 @@ describe('simulator HTTP control (in-process handler)', () => {
       }),
     );
 
-    const startRes = await invokeHandler(ctrl, 'POST', '/api/sim/start');
+    const startRes = await invokeHandler(ctrl, 'POST', apiPaths.simStart);
     expect(startRes.status).toBe(200);
     expect(SimStatusSchema.parse(JSON.parse(startRes.body)).running).toBe(true);
 
     await new Promise((r) => setTimeout(r, 60));
-    const stopRes = await invokeHandler(ctrl, 'POST', '/api/sim/stop');
+    const stopRes = await invokeHandler(ctrl, 'POST', apiPaths.simStop);
     expect(stopRes.status).toBe(200);
     expect(SimStatusSchema.parse(JSON.parse(stopRes.body)).running).toBe(false);
     expect(posted.length).toBeGreaterThanOrEqual(1);
@@ -222,7 +222,7 @@ describe('simulator HTTP control (in-process handler)', () => {
     const badSpeed = await invokeHandler(ctrl, 'POST', apiPaths.simSpeed, { ticksPerSecond: -5 });
     expect(badSpeed.status).toBe(400);
 
-    const badTruth = await invokeHandler(ctrl, 'GET', '/api/sim/truth?limit=9999');
+    const badTruth = await invokeHandler(ctrl, 'GET', `${apiPaths.simTruth}?limit=9999`);
     expect(badTruth.status).toBe(400);
 
     const notFound = await invokeHandler(ctrl, 'GET', '/scenario');

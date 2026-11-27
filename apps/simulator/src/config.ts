@@ -57,6 +57,8 @@ export interface SensorEffectsConfig {
   dgaFloorNoisePpm: SimAssumption<number>;
   /** DGA readout resolution (ppm). */
   dgaResolutionPpm: SimAssumption<number>;
+  /** C2H2 quantization floor (ppm) to prevent sub-ppm "any increase" noise. */
+  c2h2MinResolutionPpm: SimAssumption<number>;
   /** PD apparent-charge relative noise std (fraction). */
   pdRelNoiseStd: SimAssumption<number>;
   /** PD readout resolution (pC and Hz). */
@@ -77,12 +79,12 @@ export interface SensorEffectsConfig {
 
 export const PLANT_PERTURBATION_CONFIG: PlantPerturbationConfig = {
   dthetaOrSpreadFrac: oursAssumption(
-    0.04,
-    'Build plan principle 6 / ADR-9: +/-4% plant top-oil rise mismatch vs twin (~2 K normal residual)',
+    0.05,
+    'Build plan principle 6 / ADR-9: +/-5% plant top-oil rise mismatch vs twin',
   ),
   tauOSpreadFrac: oursAssumption(
-    0.06,
-    'Build plan principle 6 / ADR-9: +/-6% plant oil time-constant mismatch vs twin',
+    0.08,
+    'Build plan principle 6 / ADR-9: +/-8% plant oil time-constant mismatch vs twin',
   ),
   dthetaHrSpreadFrac: oursAssumption(
     0.03,
@@ -113,6 +115,11 @@ export const SENSOR_EFFECTS_CONFIG: SensorEffectsConfig = {
   ),
   dgaFloorNoisePpm: oursAssumption(0.15, 'Online DGA detection-limit additive noise std', 'ppm'),
   dgaResolutionPpm: oursAssumption(0.1, 'Online DGA readout resolution', 'ppm'),
+  c2h2MinResolutionPpm: oursAssumption(
+    1.0,
+    'C2H2 quantization floor to prevent "any increase" noise',
+    'ppm',
+  ),
   pdRelNoiseStd: oursAssumption(
     0.08,
     'physics-spec.md 5.2 / W4 AT1: 8% PD scatter around baseline',

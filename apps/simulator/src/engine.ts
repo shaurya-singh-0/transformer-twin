@@ -65,6 +65,7 @@ const TOP_OIL_DECIMALS = decimalsForResolution(SENSOR_EFFECTS_CONFIG.topOilResol
 const AMBIENT_DECIMALS = decimalsForResolution(SENSOR_EFFECTS_CONFIG.ambientResolutionC.value);
 const LOAD_DECIMALS = decimalsForResolution(SENSOR_EFFECTS_CONFIG.loadResolutionK.value);
 const DGA_DECIMALS = decimalsForResolution(SENSOR_EFFECTS_CONFIG.dgaResolutionPpm.value);
+const C2H2_DECIMALS = decimalsForResolution(SENSOR_EFFECTS_CONFIG.c2h2MinResolutionPpm.value);
 const PD_DECIMALS = decimalsForResolution(SENSOR_EFFECTS_CONFIG.pdResolution.value);
 
 const BACKGROUND_OMIT_CANDIDATES: readonly GasKey[] = ['CO', 'CO2', 'C2H6'];
@@ -206,7 +207,8 @@ export function createSimulator(options: SimulatorOptions = {}): Simulator {
               base * (1 + rng.nextNormal() * SENSOR_EFFECTS_CONFIG.dgaRelNoiseStd.value) +
                 rng.nextNormal() * SENSOR_EFFECTS_CONFIG.dgaFloorNoisePpm.value,
             );
-      gasReading[gas] = roundTo(noisy, DGA_DECIMALS);
+      const decimals = gas === 'C2H2' ? C2H2_DECIMALS : DGA_DECIMALS;
+      gasReading[gas] = roundTo(noisy, decimals);
     }
 
     let measuredPd: Reading['pd'];

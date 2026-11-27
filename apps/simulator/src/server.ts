@@ -312,19 +312,19 @@ export function createSimulatorController(
         return;
       }
 
-      if (method === 'POST' && path === '/api/sim/start') {
+      if (method === 'POST' && path === apiPaths.simStart) {
         startLoop();
         sendJson(res, 200, sim.status());
         return;
       }
 
-      if (method === 'POST' && path === '/api/sim/stop') {
+      if (method === 'POST' && path === apiPaths.simStop) {
         stopLoop();
         sendJson(res, 200, sim.status());
         return;
       }
 
-      if (method === 'POST' && path === '/api/sim/step') {
+      if (method === 'POST' && path === apiPaths.simStep) {
         const raw = await readJsonBody(req);
         const { count, post } = parseStepRequest(raw);
         const { readings } = sim.stepBatch(count);
@@ -341,7 +341,7 @@ export function createSimulatorController(
         return;
       }
 
-      if (method === 'POST' && path === '/api/sim/fast-forward') {
+      if (method === 'POST' && path === apiPaths.simFastForward) {
         const raw = await readJsonBody(req);
         const { ticks, post } = parseFastForwardRequest(raw);
         const result = await fastForward(ticks, post);
@@ -349,7 +349,7 @@ export function createSimulatorController(
         return;
       }
 
-      if (method === 'GET' && path === '/api/sim/truth') {
+      if (method === 'GET' && path === apiPaths.simTruth) {
         const rawLimit = parsedUrl.searchParams.get('limit');
         const limit = rawLimit === null ? 50 : Number(rawLimit);
         if (!Number.isInteger(limit) || limit < 0 || limit > 1000) {

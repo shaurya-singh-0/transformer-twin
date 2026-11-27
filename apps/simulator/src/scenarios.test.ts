@@ -87,8 +87,8 @@ describe('simulator determinism and plant isolation', () => {
 });
 
 describe('offline scenario acceptance tests through twin-core (AT1 to AT5)', () => {
-  it('AT1 (normal): 3 days, no critical alerts, top-two health bands, hot-spot < 120 C, alarm KPIs met', () => {
-    for (const seed of [1, 7, 42]) {
+  it('AT1 (normal): 3 days across 20 seeds, no critical alerts, top-two health bands, hot-spot < 120 C, alarm KPIs met', () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
       const run = runOffline('normal', 864, seed);
       const kpis = run.lastStep.kpis;
 
