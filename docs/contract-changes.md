@@ -110,3 +110,24 @@ Resolves CC-001 open question 1 before W3 implementation (decision: tech lead / 
   optional preserves full backwards compatibility with `contracts-v1` mocks and fixtures.
 - **Who is affected:** W3 (computes `forecast` on each `step` and registers forecast `explain`
   entries), W6/W7/W8 (optional `output.forecast` available on ticks and explain).
+
+---
+
+## CC-004: W5 simulator control endpoints (W5, 2026-11-27), ACCEPTED
+
+Build-plan W5 brief lists only `scenario`, `reset`, `speed`; CC-001 row 5 added
+`speed` and `status`. Five additional endpoints are needed by W7 (dashboard
+play/pause), W8 (scripted replay), and W9 (demo video):
+
+| Endpoint                | Method | Purpose                                    | Consumer     |
+| ----------------------- | ------ | ------------------------------------------ | ------------ |
+| `/api/sim/start`        | POST   | Begin live playback loop                   | W7, W9       |
+| `/api/sim/stop`         | POST   | Stop playback                              | W7           |
+| `/api/sim/step`         | POST   | Synchronous N-tick step (testable control) | W8, tests    |
+| `/api/sim/fast-forward` | POST   | Batch ticks + ingest (scripted demos)      | W8, W9       |
+| `/api/sim/truth`        | GET    | Dev-only ground truth for validation       | W9, W5 tests |
+
+`/api/sim/truth` is dev-only. W7 must not surface it in production views.
+W6 proxies `start`, `stop`, `step`, `fast-forward`; `truth` is
+simulator-only (the API proxy is not required — dev tools may call the
+simulator directly).

@@ -22,6 +22,11 @@ export const apiPaths = {
   simReset: '/api/sim/reset',
   simSpeed: '/api/sim/speed',
   simStatus: '/api/sim/status',
+  simStart: '/api/sim/start',
+  simStop: '/api/sim/stop',
+  simStep: '/api/sim/step',
+  simFastForward: '/api/sim/fast-forward',
+  simTruth: '/api/sim/truth',
 } as const;
 
 /** Express-style route patterns for the same paths, used when registering routes. */
@@ -42,4 +47,9 @@ export const apiRoutePatterns = {
   simReset: '/api/sim/reset',
   simSpeed: '/api/sim/speed',
   simStatus: '/api/sim/status',
+  simStart: '/api/sim/start',
+  simStop: '/api/sim/stop',
+  simStep: '/api/sim/step',
+  simFastForward: '/api/sim/fast-forward',
+  simTruth: '/api/sim/truth',
 } as const;
