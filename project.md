@@ -3,7 +3,7 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P2 Integrate (W6 done)
+**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P2 Integrate (W7 done)
 
 ## Where we are
 
@@ -16,7 +16,7 @@ for physics it is `physics-spec.md` v0.2.
 | W4  | Core: alert engine                  | **Done**    | Normal replay, hysteresis & KPI tests pass  |
 | W5  | Simulator                           | **Done**    | Determinism & offline AT1–AT5 tests pass    |
 | W6  | API and persistence                 | **Done**    | Supertest, SSE <200 ms, replay & Mongo pass |
-| W7  | Web: live dashboard and alerts      | Not started | Ready (live API + mock API)                 |
+| W7  | Web: live dashboard and alerts      | **Done**    | SSE live UI, mock mode, Vitest & Playwright |
 | W8  | Web: history, replay, what-if, gas  | Not started | Ready (live API + mock API)                 |
 | W9  | QA, docs, research note, deploy     | Not started |                                             |
 
@@ -24,7 +24,7 @@ for physics it is `physics-spec.md` v0.2.
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
 
 **G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pass ✅ · each
-package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, W5, and W6.
+package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, W5, W6, and W7.
 
 ## Needs your attention
 
@@ -54,6 +54,39 @@ package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP
 ## Job log
 
 Newest first.
+
+### W7: Web, live dashboard and alerts (done 2026-11-27)
+
+**Built** (all in `apps/web` + `docs/status/w7.md`)
+
+- `vite.config.ts`, `index.html`, `src/server.ts`: replaced the W0 web stub with a Vite + React + TypeScript SPA and static/health/runtime-config server (`/health`, `/config.js` injecting `API_PUBLIC_URL`, SPA route fallback, auto-build fallback if `dist/index.html` is absent).
+- `src/api/types.ts`, `src/api/client.ts`, `src/api/mock-client.ts`: REST + SSE client using `@twin/shared` contracts and standalone deterministic mock API (`?mock=1` or `VITE_USE_MOCK=true` or in-app switch) supporting all 5 scenarios (`AT1`–`AT5`), speed control, play/pause/step/reset, alert ack, and explain entries.
+- `src/context/ThemeContext.tsx`, `src/context/TwinContext.tsx`, `src/context/ExplainContext.tsx`: light/dark theme persistence, SSE live stream + shared `replayAsOf` slot for W8, and Explain drawer state.
+- `src/components/AppShell.tsx`, `HealthGauge.tsx`, `KpiTiles.tsx`, `LiveCharts.tsx`, `GasBars.tsx`, `AlertsPanel.tsx`, `AlarmHealthMini.tsx`, `ExplainTrigger.tsx`, `ExplainDrawer.tsx`: `"SIMULATED DATA"` banner, simulated clock, scenario/speed/playback controls, semi-circular health gauge with sub-scores & override cap banner, virtual hot-spot & KPI tiles (`"Not available"` + tooltip on `null`s), Recharts temperature & load charts, 7-gas C57.104 bars, filterable alerts with ack + ISA-18.2/EEMUA 191 mini-panel, and Explain triggers on every metric.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/web dev     # open http://localhost:5173/?mock=1 for standalone mock mode
+pnpm --filter @twin/web build
+pnpm --filter @twin/web start
+pnpm --filter @twin/web test:coverage
+pnpm --filter @twin/web test:e2e
+```
+
+**Evidence**
+
+- `pnpm --filter @twin/web test:coverage`: Vitest unit/component suite passing (server handler, formatters, API/SSE client, overview live SSE/cap/null/explain/theme/controls, alerts filter & ack).
+- `pnpm --filter @twin/web test:e2e`: Playwright Chromium smoke test passing on desktop and mobile (`390x844`) viewports.
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and `pnpm --filter @twin/web build` clean.
+
+**Not verified**
+
+- Live Docker Compose multi-container run (`mongo`, `api`, `simulator`, `web` — no Docker daemon in sandbox).
+
+**Deviations from the plan**
+
+- Included a functional `ExplainDrawer` shell backed by `/api/assets/:id/explain/:metricId` (and mock explain) so every Explain trigger is immediately interactive before W8. No change to `packages/shared`.
 
 ### W6: API and persistence (done 2026-11-27)
 
