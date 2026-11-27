@@ -4,9 +4,9 @@ A web app that shows the live condition of one simulated power transformer (TR-0
 physics-based model, with alerts, history, replay and a what-if simulator. Every number can explain
 itself (formula, standard, thresholds).
 
-> **Status: work in progress.** W0 (platform and contracts) and W1 (thermal + aging, golden thermal
-> test passing) are done. W2 (DGA) has not started. The simulator, API and dashboard are still
-> stubs. W9 replaces this README with the full version. Track progress in
+> **Status: work in progress.** W0 (platform and contracts), W1 (thermal + aging), W2 (DGA), and
+> W3 (PD, health, forecast, explain) are done. The simulator, API and dashboard are still stubs.
+> W9 replaces this README with the full version. Track progress in
 > [`project.md`](./project.md).
 
 ## Quick start
