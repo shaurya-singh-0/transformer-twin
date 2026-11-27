@@ -3,7 +3,7 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P1 Build in parallel (W2 done)
+**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P1 Build in parallel (W5 done)
 
 ## Where we are
 
@@ -12,10 +12,10 @@ for physics it is `physics-spec.md` v0.2.
 | W0  | Platform and contracts              | **Done**    | G0 criteria met, awaiting your review       |
 | W1  | Core: thermal and aging             | **Done**    | Golden thermal test passes (a G1 criterion) |
 | W2  | Core: gas analysis                  | **Done**    | Duval vectors & status tests pass (G1)      |
-| W3  | Core: PD, health, forecast, explain | Not started | Needs a forecast contract decision          |
-| W4  | Core: alert engine                  | Not started | Ready                                       |
-| W5  | Simulator                           | Not started | Unblocked: W1 thermal and aging are in      |
-| W6  | API and persistence                 | Not started | Needs your call on CC-002                   |
+| W3  | Core: PD, health, forecast, explain | **Done**    | What-if, override cap & explain tests pass  |
+| W4  | Core: alert engine                  | **Done**    | Normal replay, hysteresis & KPI tests pass  |
+| W5  | Simulator                           | **Done**    | Determinism & offline AT1–AT5 tests pass    |
+| W6  | API and persistence                 | Not started | Ready (CC-002 Option 1 accepted)            |
 | W7  | Web: live dashboard and alerts      | Not started | Ready (mock API)                            |
 | W8  | Web: history, replay, what-if, gas  | Not started | Ready (mock API)                            |
 | W9  | QA, docs, research note, deploy     | Not started |                                             |
@@ -24,25 +24,24 @@ for physics it is `physics-spec.md` v0.2.
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
 
 **G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pass ✅ · each
-package green in CI: green locally (`twin-core` and `shared`), CI has never run · each worker demo-able alone: W0, W1, and W2 only.
+package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP tests guarded by `canUseLoopback()` for sandboxed environments; in-process handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, and W5.
 
 ## Needs your attention
 
-1. **Decide CC-002 before W6:** a blank thermal parameter (for example `k21` for any cooling mode except
-   ONAF) cannot be a null output, because `thermal.*` and `aging.*` are plain numbers in the frozen
-   contract. Recommended: keep the contract and make it a clear 422 at config time. Details in
-   `docs/contract-changes.md`.
+1. **Done (2026-11-27): CC-002 accepted (Option 1 — startup 422):** keep the frozen contract and treat
+   blank thermal/aging parameters as a startup 422 (`UnavailableParameterError`) rather than null
+   outputs. Details in `docs/contract-changes.md`.
 2. **Two small fixes to `physics-spec.md`:**
    - Spec 2.4 prints R = 2.29. The golden test only passes with the exact ratio 160/70 = 2.2857 (with
      2.29 it misses by 0.009 °C). Suggest the spec say so.
    - Spec 3.2 says mixing 383 with 383.15 gives 1.016; computed 1.0154 (cosmetic).
 3. **Done (2026-11-26): `physics-spec.md` v0.2 and `build-plan.md` v1.0 copied into the repo root**
    and linked from `README.md`.
-4. **Forecasts have no contract** (still open from W0). Decide between an optional `forecast` block on
-   `TwinOutput` and a `GET /api/assets/:id/forecast` endpoint before W3. See CC-001, open question 1.
+4. **Done (2026-11-27): Forecasts contract decided (`CC-003`)** — added optional `forecast` block
+   on `TwinOutput` and forecast metric IDs to `METRIC_IDS` in `packages/shared`.
 5. **Confirm the three defaults** (plan section 12, item 1): SSE, simulator as a separate process,
    hot-spot is virtual. The contracts assume all three.
-6. **Assign owners and dates** for ADR-7 (W2), ADR-8 (W3), ADR-9 (W4).
+6. **Assign owners and dates** for ADR-7 (W2, done), ADR-8 (W3, done), ADR-9 (W4, done).
 7. **Node floor raised to `>=22.22.1` (2026-11-26):** `lint-staged@17.6.2` in `pnpm-lock.yaml` requires
    `node >=22.22.1`, which broke pre-commit hooks and CI on Node 20. Raised `engines.node`, `.nvmrc`,
    `README.md`, and CI matrix to Node `22.22.1` / `22` (see updated ADR-12).
@@ -55,6 +54,144 @@ package green in CI: green locally (`twin-core` and `shared`), CI has never run 
 ## Job log
 
 Newest first.
+
+### W5: Simulator (done 2026-11-27)
+
+**Built** (all in `apps/simulator` + `docs/status/w5.md`)
+
+- `rng.ts` & `clock.ts`: deterministic Mulberry32 seeded PRNG + Box-Muller Gaussian noise and
+  simulated clock (`5`-min ticks, `ticksPerSecond` speed control, ISO simulated timestamps).
+- `config.ts`: sourced `ours`-tagged plant perturbation bounds (`±4%` `dthetaOrK`, `±6%` `tauOMin`,
+  `±3%` `dthetaHrK`, `+45%` cooling failure multipliers) and sensor-effect assumptions (noise,
+  resolution, warmup window, low-rate dropouts and stale samples).
+- `plant.ts`: perturbed IEC 60076-7 plant thermal model (`createPlantModel`) with a dev-only
+  `PlantTruth` channel exposing `trueHotSpotC` (never sent in `Reading`).
+- `scenarios.ts` & `engine.ts`: five deterministic scenarios (`normal`, `heatwave`, `thermal_fault`,
+  `arcing`, `cooling_failure`) with monotonic gas production recipes targeting Duval `T1 -> T2 -> T3`
+  and `D2`, plus `stepBatch` for fast-forward.
+- `ingest.ts`, `server.ts`, & `index.ts`: `/api/ingest` and chunked `/api/ingest/batch` client,
+  HTTP control server (`/health`, `/api/sim/status`, `/api/sim/scenario`, `/api/sim/reset`,
+  `/api/sim/speed`, `/api/sim/start`, `/api/sim/stop`, `/api/sim/step`, `/api/sim/fast-forward`,
+  dev-only `/api/sim/truth`), playback loop, and optional `SIM_TRUTH_LOG` NDJSON output.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/simulator test:coverage
+pnpm --filter @twin/simulator start
+```
+
+**Evidence**
+
+- Byte-identical JSON output verified for same seed across all 5 scenarios.
+- Offline acceptance tests (`createSimulator` -> `createTwin` + `createAlertEngine`) pass across
+  multiple seeds for all five scenarios (AT1–AT5).
+- HTTP control routes and ingest client verified via in-process handler and mock-fetch tests
+  (loopback socket test guarded by `canUseLoopback()`).
+
+**Not verified**
+
+- Live integration with `apps/api` (W6) and Docker Compose build/healthcheck (no Docker in sandbox).
+
+**Deviations from the plan**
+
+- None. No change to `packages/shared`.
+
+### W4: Core, alert engine (done 2026-11-27)
+
+**Built** (all in `packages/twin-core` + `docs/adr/0009-residual-alert-threshold.md`)
+
+- `config/w4-params.ts` and `config/demo-asset.ts`: sourced parameters for EWMA smoothing (`N = 3`,
+  `alpha = 0.5`), hysteresis (`delta = 0.05`), consecutive on/off delays (`N_on = 3` warning/info,
+  `N_on = 2` critical, `N_off = 2`), ADR-9 top-oil residual (`8.0 K`), rate-of-rise rules (`C2H2`,
+  `PD`), health thresholds (`60` / `40`), and ISA-18.2 / EEMUA 191 KPI targets.
+- `alerts/params.ts`: parameter resolver reusing `resolveLoadingLimits` (`110 °C` TUP / `98 °C`
+  NORMAL continuous limit) and surfacing `.unavailable` flags on blanks.
+- `alerts/engine.ts`: pure rule engine (`stepAlerts`, `ackAlert`, `createAlertEngine`) implementing
+  all spec 7.3 rules + ADR-9 top-oil residual rule, rate-of-rise evaluation, per-rule de-duplication,
+  dropout hold behaviour, JSON-safe `AlertEngineState`, and `raised -> acknowledged -> cleared` state
+  machine with `evidence` for the explain drawer.
+- `alerts/kpis.ts`: `computeAlarmKpis` computing alarms per 10 min, daily rate, flood detection
+  (`> 10` in 10 min), chattering count, stale alarms (`> 24 h`), priority split, and spec 7.2
+  target checks.
+- `docs/adr/0009-residual-alert-threshold.md` and `explain/registry.ts`: documented ADR-9 (`8.0 K`,
+  `ours`) and wired its threshold/source into `explain('thermal.topOilResidualC')`.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/twin-core test:coverage   # 151 tests, 98.35% line coverage
+pnpm lint && pnpm typecheck && pnpm test:ci
+```
+
+**Evidence**
+
+- AT1 3-day normal-scenario replay (864 ticks × 5 min with daily cycle, ~2.5 K plant mismatch, 15%
+  DGA noise, PD scatter): `0` critical alerts, `< 1` alarm per 10 min, `0` chattering, no flood,
+  all spec 7.2 targets met.
+- Unit tests cover threshold anti-flicker/hysteresis, ADR-7 single-tick DGA noise suppression,
+  AT4 C2H2/PD/Health alerts, AT5 residual alert, sensor dropout hold, snapshot determinism,
+  `ackAlert` transitions, and flood/chattering/stale KPI detection.
+- `lint`, `typecheck`, and `test:ci` clean across all workspace packages.
+
+**Not verified**
+
+- Not yet integrated into `apps/api` (W6) or `apps/simulator` (W5).
+
+**Deviations from the plan**
+
+- None. No change to `packages/shared`.
+
+### W3: Core, PD, health, forecast, explain (done 2026-11-27)
+
+**Built** (`packages/shared` CC-003 + `packages/twin-core`)
+
+- `packages/shared/src/schemas/twin-output.ts` (`CC-003`): optional `forecast` block on `TwinOutput`
+  (`rulHoursProjected`, `projectedFaa`, `gasTimeToLimit`, `healthTrend`) plus forecast metric IDs in
+  `METRIC_IDS`.
+- `config/w3-params.ts` and `config/demo-asset.ts`: sourced config parameters for PD tracking, Health
+  Index weights/bands/caps/sub-scores (ADR-8), and forecasts.
+- `math/linear.ts`: shared piecewise-linear interpolation and OLS trend helpers.
+- `pd/`: unit-relative baseline tracking (initial quiet window + slow EWMA frozen during bursts),
+  `baselineRatio`, OLS `activitySlopePerHour`, and missing-sample flags (`physics-spec.md` 5.2).
+- `health/` and `docs/adr/0008-health-subscores.md`: piecewise-linear sub-scores (`gas`, `thermal`,
+  `life`, `pd`), weighted Health Index (`0.40/0.20/0.20/0.20`), spec 6.1 bands, spec 6.3 override
+  caps (`25` and `45`), and ADR-8 weight sensitivity check.
+- `forecast/`: `whatIf(snapshot, scenario)` (thermal/aging roll-forward, steady state, headroom
+  bisection to `<= 120 °C` with dynamic check, `rulHoursAtRate`), plus online `rulHoursProjected`,
+  `gasTimeToLimit` (with SE band), `projectGasPpm`, and `healthTrend` (`"if the trend continues"`).
+- `explain/`: `explain(out, metricId)` registry for all 35 `METRIC_IDS` with formulas, inputs,
+  thresholds, and `verified`/`ours` sources.
+- `twin.ts`: `createTwin(cfg)` and `restoreTwin(snapshot)` implementing `TwinCoreApi` with JSON-safe
+  `TwinSnapshot` round-tripping and flag propagation (`aging.lNormal.assumedForNormalPaper`, dropouts,
+  unavailable DGA cells).
+
+**How to run**
+
+```sh
+pnpm test:ci    # twin-core: 139 tests, 98.66% line coverage; shared: 81 tests, 97.2% line coverage
+pnpm check      # format:check, lint, typecheck, test
+```
+
+**Evidence**
+
+- Spec 9.2 / AT7 what-if check: `K = 1.2`, `30 °C` ambient rises monotonically toward `~127.49 °C`
+  hot-spot (`~62.51 K` top-oil rise).
+- Spec 9.2 override check: `C2H2` at `2 ppm` Table 2 limit forces `HI <= 25` (`cap.value = 25`).
+- Explain registry passes `ExplainEntrySchema` across all 35 `METRIC_IDS` for normal, arcing, and
+  unavailable outputs.
+- Whole repo: `format`, `lint`, `typecheck`, and `test:ci` clean across all 5 workspace packages.
+
+**Not verified**
+
+- Fixed site-specific PD limits (`physics-spec.md` 5.2) remain optional/omitted in the default demo
+  asset.
+- Not yet integrated into `apps/api` (W6) or `apps/simulator` (W5).
+
+**Deviations from the plan**
+
+- `CC-003` added optional `forecast` and forecast metric IDs to `packages/shared` (keeping full
+  `contracts-v1` backwards compatibility).
 
 ### W2: Core, gas analysis (done 2026-11-26)
 
@@ -225,5 +362,4 @@ year, tagged "ours" as part of the open ADR-7.
 
 ## Next job
 
-**W3 (PD, health, forecast, explain)** and **W4 (alert engine)** and **W5 (simulator)** are next.
-Resolve the forecast contract question before W3 starts; decide CC-002 before W6.
+**W6 (API and persistence)**, **W7 (Web live dashboard)**, and **W8 (Web history/what-if/gas)** are ready (`twin-core` W1–W4 and `simulator` W5 complete, CC-002 & CC-003 accepted).

@@ -1,38 +1,83 @@
 /**
- * STUB. W5 replaces this with the scenario engine (simulated clock, seeded RNG,
- * plant model, HTTP control). It exists so `docker compose up` has a simulator
- * container that reports healthy.
+ * @twin/simulator: Transformer plant simulator, scenario engine, HTTP control,
+ * and batch/live API ingest runner (build plan W5).
  */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { type ScenarioId, ScenarioIdSchema } from '@twin/shared';
 import { pathToFileURL } from 'node:url';
-import { apiPaths, HealthResponseSchema, type ApiError, type HealthResponse } from '@twin/shared';
+import { createSimulatorController, type LogLevel } from './server';
 
-const SERVICE = 'simulator (stub)';
+export * from './clock';
+export * from './config';
+export * from './engine';
+export * from './ingest';
+export * from './plant';
+export * from './rng';
+export * from './scenarios';
+export * from './server';
 
-export function healthBody(now: Date = new Date()): HealthResponse {
-  return HealthResponseSchema.parse({ status: 'ok', service: SERVICE, time: now.toISOString() });
+function parseEnvSeed(): number {
+  const raw = process.env.SIM_SEED;
+  if (raw === undefined || raw.trim() === '') return 1;
+  const n = Number(raw);
+  return Number.isInteger(n) ? n : 1;
 }
 
-function sendJson(res: ServerResponse, status: number, body: HealthResponse | ApiError): void {
-  res.writeHead(status, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body));
+function parseEnvScenario(): ScenarioId {
+  const raw = process.env.SIM_SCENARIO;
+  if (raw === undefined || raw.trim() === '') return 'normal';
+  const parsed = ScenarioIdSchema.safeParse(raw);
+  return parsed.success ? parsed.data : 'normal';
 }
 
-export function handler(req: IncomingMessage, res: ServerResponse): void {
-  if (req.method === 'GET' && req.url === apiPaths.health) {
-    sendJson(res, 200, healthBody());
-    return;
+function parseEnvSpeed(): number {
+  const raw = process.env.SIM_SPEED;
+  if (raw === undefined || raw.trim() === '') return 1;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+function parseLogLevel(): LogLevel {
+  const raw = process.env.LOG_LEVEL;
+  if (raw === 'debug' || raw === 'info' || raw === 'warn' || raw === 'error' || raw === 'silent') {
+    return raw;
   }
-  sendJson(res, 404, { error: { code: 'not_found', message: 'Not implemented yet (stub)' } });
-}
-
-export function createApp(): Server {
-  return createServer(handler);
+  return 'info';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 4001);
-  createApp().listen(port, '0.0.0.0', () => {
-    console.log(`${SERVICE} listening on :${port}`);
+  const apiUrl = process.env.API_URL;
+  const autoStart = process.env.SIM_AUTO_START !== 'false';
+  const controller = createSimulatorController({
+    scenario: parseEnvScenario(),
+    seed: parseEnvSeed(),
+    ticksPerSecond: parseEnvSpeed(),
+    ...(apiUrl ? { apiUrl } : {}),
+    ...(process.env.SIM_TRUTH_LOG ? { truthLogPath: process.env.SIM_TRUTH_LOG } : {}),
+    logLevel: parseLogLevel(),
+    autoStart,
   });
+
+  const server = controller.createHttpServer();
+  server.listen(port, '0.0.0.0', () => {
+    console.log(
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        service: 'simulator',
+        level: 'info',
+        msg: 'Simulator listening',
+        port,
+        apiUrl: apiUrl ?? null,
+        scenario: controller.sim.status().scenario,
+        seed: controller.sim.status().seed,
+        autoStart,
+      }),
+    );
+  });
+
+  const shutdown = (): void => {
+    void controller.close().then(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }

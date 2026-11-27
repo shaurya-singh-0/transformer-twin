@@ -2,7 +2,7 @@
   "name": "@twin/simulator",
   "version": "0.0.0",
   "private": true,
-  "description": "Scenario engine with simulated clock and seeded RNG. STUB until W5 lands.",
+  "description": "Transformer plant simulator, scenario engine, and HTTP control runner (W5).",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
