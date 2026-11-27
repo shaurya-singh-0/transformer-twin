@@ -45,6 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     activeTick,
     activeAlerts,
     replayAsOf,
+    setReplayAsOf,
     setScenario,
     setSpeed,
     startSim,
@@ -285,6 +286,36 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>
               Simulator control endpoint unreachable (live telemetry display still active).
             </span>
+          </div>
+        </div>
+      )}
+
+      {replayAsOf !== null && (
+        <div
+          className="app-alert-bar app-alert-bar--warning"
+          role="region"
+          aria-label="Replay mode active"
+          data-testid="replay-banner"
+        >
+          <div className="app-alert-bar__content">
+            <Clock size={16} aria-hidden="true" />
+            <span>
+              <strong>Replay mode:</strong> showing historical snapshot as of{' '}
+              <span className="tabular">{formatUtcTimestamp(replayAsOf)}</span> across all panels.
+            </span>
+          </div>
+          <div className="app-alert-bar__actions">
+            <NavLink to="/history" className="btn btn--sm">
+              Adjust time
+            </NavLink>
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => setReplayAsOf(null)}
+              data-testid="exit-replay-btn"
+            >
+              Return to live
+            </button>
           </div>
         </div>
       )}

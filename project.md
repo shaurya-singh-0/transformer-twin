@@ -3,7 +3,7 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P2 Integrate (W7 done)
+**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P3 Differentiate (W8 done)
 
 ## Where we are
 
@@ -17,14 +17,14 @@ for physics it is `physics-spec.md` v0.2.
 | W5  | Simulator                           | **Done**    | Determinism & offline AT1–AT5 tests pass    |
 | W6  | API and persistence                 | **Done**    | Supertest, SSE <200 ms, replay & Mongo pass |
 | W7  | Web: live dashboard and alerts      | **Done**    | SSE live UI, mock mode, Vitest & Playwright |
-| W8  | Web: history, replay, what-if, gas  | Not started | Ready (live API + mock API)                 |
+| W8  | Web: history, replay, what-if, gas  | **Done**    | History, AT6 replay, Duval SVG, AT7 what-if |
 | W9  | QA, docs, research note, deploy     | Not started |                                             |
 
 **G0 (Foundation):** fresh clone runs `pnpm test` green ✅ · `contracts-v1` tagged ✅ (local tag, commit
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
 
 **G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pass ✅ · each
-package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, W5, W6, and W7.
+package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, W5, W6, W7, and W8.
 
 ## Needs your attention
 
@@ -54,6 +54,38 @@ package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP
 ## Job log
 
 Newest first.
+
+### W8: Web, history, replay, what-if, gas, and explain (done 2026-11-27)
+
+**Built** (all in `apps/web` + `docs/status/w8.md`)
+
+- `src/utils/dga.ts` & `src/components/DuvalTriangleSvg.tsx`: exact Duval Triangle 1 zone polygons (`PD`, `T1`, `T2`, `T3`, `D1`, `D2`, `DT`), ternary SVG projection, trajectory trail from recent history, and IEC 60599 ratio helpers.
+- `src/pages/HistoryPage.tsx`, `src/context/TwinContext.tsx`, `src/components/AppShell.tsx`: `2 h / 8 h / 24 h / 7 d` range selector, multi-series charts with alert markers, and shared `replayAsOf` slider + persistent replay banner syncing all panels to the selected historical moment (AT6).
+- `src/pages/GasPage.tsx`: DGA summary cards, custom SVG Duval Triangle 1, IEC 60599 ratio table (including dual `D1, D2`), and IEEE C57.104-2019 7-gas table with Tables 1–4 thresholds (`Not available` on blanks), ADR-7 rates, and `gasTimeToLimit` SE bands.
+- `src/pages/WhatIfPage.tsx` & `src/components/ExplainDrawer.tsx`: load (`K`), ambient (`°C`), and horizon controls, Spec 9.2 AT7 preset (`~127.5 °C`), loading headroom, projected RUL, stated projection assumptions (`ours`), and enriched Explain drawer with `verified`/`ours` badges and replay context.
+- `src/api/mock-client.ts`: 96-tick (8 h) initial history, `at`-projected alert replay, IEC 60076-7 analytical `runWhatIf`, and full `METRIC_IDS` explain support.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/web test:coverage
+pnpm --filter @twin/web test:e2e
+pnpm check
+```
+
+**Evidence**
+
+- `pnpm --filter @twin/web test:coverage`: Vitest suite passing (`server`, `format`, `dga`, `client`, `overview`, `alerts`, `history-replay`, `gas`, `whatif`).
+- `pnpm --filter @twin/web test:e2e`: Playwright Chromium tests (`smoke.spec.ts` + `w8.spec.ts`) passing on desktop and mobile viewports.
+- `pnpm check` (`format:check`, `lint`, `typecheck`, `test`) clean across the workspace.
+
+**Not verified**
+
+- Live Docker Compose multi-container run (`mongo`, `api`, `simulator`, `web` — no Docker daemon in sandbox).
+
+**Deviations from the plan**
+
+- None. No change to `packages/shared`.
 
 ### W7: Web, live dashboard and alerts (done 2026-11-27)
 

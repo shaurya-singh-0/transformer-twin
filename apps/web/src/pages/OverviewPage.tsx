@@ -7,7 +7,7 @@ import { useTwin } from '../context/TwinContext';
 import { SCENARIO_META } from '../utils/format';
 
 export function OverviewPage() {
-  const { loading, activeTick, liveSeries, activeAlerts, replayAsOf, simStatus, ackAlert } =
+  const { loading, activeTick, activeSeries, activeAlerts, replayAsOf, simStatus, ackAlert } =
     useTwin();
 
   const output = activeTick?.output ?? null;
@@ -41,7 +41,7 @@ export function OverviewPage() {
       <div className="overview-grid">
         <div className="overview-grid__left">
           <HealthGauge output={output} />
-          <LiveCharts series={liveSeries} />
+          <LiveCharts series={activeSeries} />
         </div>
 
         <div className="overview-grid__right">

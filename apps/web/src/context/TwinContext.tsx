@@ -105,8 +105,10 @@ export interface TwinContextValue {
   liveAlerts: AlertEvent[];
   replayAsOf: string | null;
   replayTick: Tick | null;
+  replaySeries: LiveSeriesPoint[] | null;
   replayAlerts: AlertEvent[] | null;
   activeTick: Tick | null;
+  activeSeries: LiveSeriesPoint[];
   activeAlerts: AlertEvent[];
   setReplayAsOf: (iso: string | null) => void;
   setScenario: (scenario: ScenarioId) => Promise<void>;
@@ -153,9 +155,10 @@ export function TwinProvider({
   const [liveSeries, setLiveSeries] = useState<LiveSeriesPoint[]>([]);
   const [liveAlerts, setLiveAlerts] = useState<AlertEvent[]>([]);
 
-  // Shared replay state (consumed by W8 replay slider; all panels read activeTick / activeAlerts).
+  // Shared replay state (consumed by W8 replay slider; all panels read activeTick / activeSeries / activeAlerts).
   const [replayAsOf, setReplayAsOf] = useState<string | null>(null);
   const [replayTick, setReplayTick] = useState<Tick | null>(null);
+  const [replaySeries, setReplaySeries] = useState<LiveSeriesPoint[] | null>(null);
   const [replayAlerts, setReplayAlerts] = useState<AlertEvent[] | null>(null);
 
   const mountedRef = useRef(true);
@@ -258,19 +261,36 @@ export function TwinProvider({
   useEffect(() => {
     if (replayAsOf === null) {
       setReplayTick(null);
+      setReplaySeries(null);
       setReplayAlerts(null);
       return;
     }
+    const targetIso = replayAsOf;
     let active = true;
     async function loadReplay(): Promise<void> {
       try {
-        const [tick, alerts] = await Promise.all([
-          client.getState(assetId, replayAsOf ?? undefined),
-          client.getAlerts(assetId, { at: replayAsOf ?? undefined }),
+        const fromIso = new Date(Date.parse(targetIso) - 6 * 3_600_000).toISOString();
+        const [tick, alerts, history] = await Promise.all([
+          client.getState(assetId, targetIso),
+          client.getAlerts(assetId, { at: targetIso }),
+          client
+            .getHistory(assetId, {
+              from: fromIso,
+              to: targetIso,
+              points: MAX_SERIES_POINTS,
+            })
+            .catch(() => null),
         ]);
         if (!active) return;
         setReplayTick(tick);
         setReplayAlerts(alerts);
+        if (history && history.points.length > 0) {
+          setReplaySeries(history.points.map(historyToSeriesPoint));
+        } else if (tick) {
+          setReplaySeries([tickToSeriesPoint(tick)]);
+        } else {
+          setReplaySeries([]);
+        }
       } catch (err) {
         if (!active) return;
         setError(err instanceof Error ? err.message : 'Failed to load replay snapshot');
@@ -381,6 +401,7 @@ export function TwinProvider({
   const clearError = useCallback(() => setError(null), []);
 
   const activeTick = replayAsOf !== null ? replayTick : liveTick;
+  const activeSeries = replayAsOf !== null && replaySeries !== null ? replaySeries : liveSeries;
   const activeAlerts = replayAsOf !== null && replayAlerts !== null ? replayAlerts : liveAlerts;
 
   const value: TwinContextValue = {
@@ -399,8 +420,10 @@ export function TwinProvider({
     liveAlerts,
     replayAsOf,
     replayTick,
+    replaySeries,
     replayAlerts,
     activeTick,
+    activeSeries,
     activeAlerts,
     setReplayAsOf,
     setScenario,

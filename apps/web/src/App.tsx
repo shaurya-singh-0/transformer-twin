@@ -5,8 +5,10 @@ import { ExplainProvider } from './context/ExplainContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { TwinProvider } from './context/TwinContext';
 import { AlertsPage } from './pages/AlertsPage';
+import { GasPage } from './pages/GasPage';
+import { HistoryPage } from './pages/HistoryPage';
 import { OverviewPage } from './pages/OverviewPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { WhatIfPage } from './pages/WhatIfPage';
 
 export function DashboardRoutes() {
   return (
@@ -14,33 +16,9 @@ export function DashboardRoutes() {
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
-        <Route
-          path="/history"
-          element={
-            <PlaceholderPage
-              title="History & Replay"
-              description="Multi-series range viewer (2 h, 8 h, 24 h, 7 d) and as-of time replay slider."
-            />
-          }
-        />
-        <Route
-          path="/gas"
-          element={
-            <PlaceholderPage
-              title="Gas Analysis & Duval Triangle"
-              description="Detailed C57.104 gas rates, custom SVG Duval Triangle 1 with trajectory trail, and IEC 60599 ratios."
-            />
-          }
-        />
-        <Route
-          path="/whatif"
-          element={
-            <PlaceholderPage
-              title="What-If Load Simulator"
-              description="Interactive load (K) and ambient temperature projections, loading headroom, and RUL impact."
-            />
-          }
-        />
+        <Route path="/history" element={<HistoryPage />} />
+        <Route path="/gas" element={<GasPage />} />
+        <Route path="/whatif" element={<WhatIfPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>
