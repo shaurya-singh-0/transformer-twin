@@ -5,9 +5,9 @@ physics-based model, with alerts, history, replay and a what-if simulator. Every
 itself (formula, standard, thresholds).
 
 > **Status: work in progress.** W0 (platform and contracts), W1 (thermal + aging), W2 (DGA),
-> W3 (PD, health, forecast, explain), W4 (alert engine), and W5 (simulator) are done. The API and
-> dashboard are still stubs. W9 replaces this README with the full version. Track progress in
-> [`project.md`](./project.md).
+> W3 (PD, health, forecast, explain), W4 (alert engine), W5 (simulator), and W6 (API and
+> persistence) are done. The web dashboard is still a stub. W9 replaces this README with the full
+> version. Track progress in [`project.md`](./project.md).
 
 ## Quick start
 

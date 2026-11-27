@@ -1,37 +1,74 @@
 /**
- * STUB. W6 replaces this with the Express service (ingestion, twin, Mongo, SSE).
- * It exists so `docker compose up` has an api container that reports healthy.
+ * `@twin/api`: Express + TypeScript digital twin service (ingestion, twin
+ * evaluation, MongoDB persistence, SSE streaming, replay, what-if, explain,
+ * and simulator control proxy).
  */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { Server } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { apiPaths, HealthResponseSchema, type ApiError, type HealthResponse } from '@twin/shared';
+import { createApiApp } from './app';
+import { loadApiConfig } from './config';
+import { createLogger } from './logger';
+import { MongoStore } from './store/mongo';
 
-const SERVICE = 'api (stub)';
+export * from './app';
+export * from './config';
+export * from './logger';
+export * from './sim-proxy';
+export * from './sse';
+export * from './store';
+export * from './twin-service';
 
-export function healthBody(now: Date = new Date()): HealthResponse {
-  return HealthResponseSchema.parse({ status: 'ok', service: SERVICE, time: now.toISOString() });
-}
+async function main(): Promise<void> {
+  const cfg = loadApiConfig();
+  const logger = createLogger(cfg.logLevel);
+  const store = new MongoStore({ mongoUrl: cfg.mongoUrl, dbName: cfg.mongoDb });
 
-function sendJson(res: ServerResponse, status: number, body: HealthResponse | ApiError): void {
-  res.writeHead(status, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body));
-}
+  const handle = createApiApp({
+    store,
+    simulatorUrl: cfg.simulatorUrl,
+    corsOrigin: cfg.corsOrigin,
+    logger,
+    defaultTickMinutes: cfg.defaultTickMinutes,
+    maxBatchSize: cfg.maxIngestBatchSize,
+  });
 
-export function handler(req: IncomingMessage, res: ServerResponse): void {
-  if (req.method === 'GET' && req.url === apiPaths.health) {
-    sendJson(res, 200, healthBody());
-    return;
-  }
-  sendJson(res, 404, { error: { code: 'not_found', message: 'Not implemented yet (stub)' } });
-}
+  await handle.init();
 
-export function createApp(): Server {
-  return createServer(handler);
+  const server: Server = await new Promise((resolve) => {
+    const srv = handle.app.listen(cfg.port, '0.0.0.0', () => resolve(srv));
+  });
+
+  logger.info(
+    {
+      port: cfg.port,
+      mongoDb: cfg.mongoDb,
+      simulatorUrl: cfg.simulatorUrl,
+      corsOrigin: cfg.corsOrigin,
+    },
+    'API listening',
+  );
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, 'Shutting down API');
+    await handle.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.PORT ?? 4000);
-  createApp().listen(port, '0.0.0.0', () => {
-    console.log(`${SERVICE} listening on :${port}`);
+  main().catch((err) => {
+    console.error('Fatal API startup error:', err);
+    process.exit(1);
   });
 }

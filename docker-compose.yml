@@ -1,5 +1,5 @@
 # One command to run everything: docker compose up --build
-# api, simulator and web are stubs until W5 to W8 land; each reports healthy on /health.
+# web is a stub until W7/W8 land; each service reports healthy on /health.
 name: transformer-twin
 
 services:

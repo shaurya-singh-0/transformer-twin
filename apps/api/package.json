@@ -2,7 +2,7 @@
   "name": "@twin/api",
   "version": "0.0.0",
   "private": true,
-  "description": "Ingestion, twin service, persistence, SSE and what-if. STUB until W6 lands.",
+  "description": "Ingestion, twin service, MongoDB persistence, SSE, replay, what-if, and sim proxy (W6).",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -13,11 +13,20 @@
   },
   "dependencies": {
     "@twin/shared": "workspace:*",
-    "@twin/twin-core": "workspace:*"
+    "@twin/twin-core": "workspace:*",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1",
+    "pino": "^10.4.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/node": "catalog:",
+    "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "catalog:",
+    "supertest": "^7.3.2",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

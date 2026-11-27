@@ -3,7 +3,7 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P1 Build in parallel (W5 done)
+**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P2 Integrate (W6 done)
 
 ## Where we are
 
@@ -15,16 +15,16 @@ for physics it is `physics-spec.md` v0.2.
 | W3  | Core: PD, health, forecast, explain | **Done**    | What-if, override cap & explain tests pass  |
 | W4  | Core: alert engine                  | **Done**    | Normal replay, hysteresis & KPI tests pass  |
 | W5  | Simulator                           | **Done**    | Determinism & offline AT1–AT5 tests pass    |
-| W6  | API and persistence                 | Not started | Ready (CC-002 Option 1 accepted)            |
-| W7  | Web: live dashboard and alerts      | Not started | Ready (mock API)                            |
-| W8  | Web: history, replay, what-if, gas  | Not started | Ready (mock API)                            |
+| W6  | API and persistence                 | **Done**    | Supertest, SSE <200 ms, replay & Mongo pass |
+| W7  | Web: live dashboard and alerts      | Not started | Ready (live API + mock API)                 |
+| W8  | Web: history, replay, what-if, gas  | Not started | Ready (live API + mock API)                 |
 | W9  | QA, docs, research note, deploy     | Not started |                                             |
 
 **G0 (Foundation):** fresh clone runs `pnpm test` green ✅ · `contracts-v1` tagged ✅ (local tag, commit
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
 
 **G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pass ✅ · each
-package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP tests guarded by `canUseLoopback()` for sandboxed environments; in-process handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, and W5.
+package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, W5, and W6.
 
 ## Needs your attention
 
@@ -55,15 +55,65 @@ package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP
 
 Newest first.
 
+### W6: API and persistence (done 2026-11-27)
+
+**Built** (all in `apps/api` + `docs/status/w6.md`)
+
+- `config.ts` & `logger.ts`: environment config loader (`PORT`, `MONGO_URL`, `MONGO_DB`,
+  `SIMULATOR_URL`, `CORS_ORIGIN`, `LOG_LEVEL`, `DEFAULT_TICK_MINUTES`, `MAX_INGEST_BATCH_SIZE`) and
+  structured `pino` logger.
+- `store/types.ts`, `store/history.ts`, `store/memory.ts`, & `store/mongo.ts`: `TwinStore`
+  abstraction with `InMemoryStore` (for CI/unit tests) and `MongoStore` (MongoDB 7 time-series
+  collections `readings` and `twin_states` per ADR-5, indexed `assets`, `alerts`, and `snapshots`,
+  server-side `$group` bucket aggregation for `/history`, and `resetRunState()`).
+- `twin-service.ts`: per-asset async serialization lock, `Twin` + `AlertEngine` snapshot hydration
+  and persistence across restarts, idempotent ingest across equivalent ISO offsets, causal
+  out-of-order rejection (`400 validation_error`), CC-002 `422 unavailable_parameter` startup check,
+  AT6 replay lookup (`?at=ISO`), alert acknowledgement on the simulated clock, `whatIf`, and
+  `explain`.
+- `sse.ts`, `sim-proxy.ts`, `app.ts`, & `index.ts`: `SseHub` (`tick`, `alert`, `sim` events +
+  heartbeats), simulator control proxy (`/api/sim/status|scenario|reset|speed|start|stop|step|fast-forward` per CC-004, with `502` on
+  upstream failure and API run-state reset on `/api/sim/reset`), Express 5 routes with `cors` locked
+  to `CORS_ORIGIN`, Zod validation, `ApiError` handler, and graceful shutdown.
+
+**How to run**
+
+```sh
+pnpm --filter @twin/api test:coverage
+pnpm --filter @twin/api start
+```
+
+**Evidence**
+
+- Supertest suite (`app.test.ts`): health, asset provenance, CORS locking, CC-002 `422`,
+  idempotent ingest across ISO offsets, out-of-order rejection, batch size cap (`1000`), snapshot
+  restart continuity, history downsampling, AT6 replay (`state`, `explain`, `alerts?at=`), `409`
+  cleared-alert ack conflict, AT7 what-if (`~127.5 °C`), simulator proxy + reset, live SSE stream
+  (`ingest -> SSE` latency `< 200 ms`), and live `SimulatorController -> API` HTTP ingest.
+- MongoDB 7.0 integration test (`mongo.test.ts`): verified real `timeseries` collections,
+  aggregation pipeline downsampling, snapshot restart resume, alert ack persistence, and reset.
+
+**Not verified**
+
+- Docker Compose multi-container run (no Docker daemon in sandbox).
+
+**Deviations from the plan**
+
+- CC-004 accepted and implemented (`packages/shared/src/paths.ts` + `docs/contract-changes.md`) for
+  `/api/sim/start`, `/api/sim/stop`, `/api/sim/step`, `/api/sim/fast-forward`, `/api/sim/truth`.
+- Documented `MAX_INGEST_BATCH_SIZE = 1000` and causal out-of-order rejection per CC-001 open
+  question 4 in `docs/status/w6.md`.
+
 ### W5: Simulator (done 2026-11-27)
 
 **Built** (all in `apps/simulator` + `docs/status/w5.md`)
 
 - `rng.ts` & `clock.ts`: deterministic Mulberry32 seeded PRNG + Box-Muller Gaussian noise and
   simulated clock (`5`-min ticks, `ticksPerSecond` speed control, ISO simulated timestamps).
-- `config.ts`: sourced `ours`-tagged plant perturbation bounds (`±4%` `dthetaOrK`, `±6%` `tauOMin`,
-  `±3%` `dthetaHrK`, `+45%` cooling failure multipliers) and sensor-effect assumptions (noise,
-  resolution, warmup window, low-rate dropouts and stale samples).
+- `config.ts`: sourced `ours`-tagged plant perturbation bounds (`±5%` `dthetaOrK`, `±8%` `tauOMin`,
+  `±3%` `dthetaHrK`, `+45%` cooling failure multipliers, matching ADR-9) and sensor-effect assumptions
+  (noise, `0.1 ppm` DGA resolution + `1.0 ppm` `c2h2MinResolutionPpm`, warmup window, low-rate
+  dropouts and stale samples).
 - `plant.ts`: perturbed IEC 60076-7 plant thermal model (`createPlantModel`) with a dev-only
   `PlantTruth` channel exposing `trueHotSpotC` (never sent in `Reading`).
 - `scenarios.ts` & `engine.ts`: five deterministic scenarios (`normal`, `heatwave`, `thermal_fault`,
@@ -362,4 +412,4 @@ year, tagged "ours" as part of the open ADR-7.
 
 ## Next job
 
-**W6 (API and persistence)**, **W7 (Web live dashboard)**, and **W8 (Web history/what-if/gas)** are ready (`twin-core` W1–W4 and `simulator` W5 complete, CC-002 & CC-003 accepted).
+**W7 (Web live dashboard)** and **W8 (Web history/what-if/gas)** are ready to build and integrate directly against `apps/api` and `apps/simulator`.
