@@ -10,6 +10,8 @@ import type { AssetConfig, ConfigParam, PaperType } from '@twin/shared';
 import { dgaRateConfigParams, dgaTableParams } from './dga-table';
 import { ours, verified } from './params';
 import { thermalTableParams } from './thermal-table';
+import { w3ConfigParams } from './w3-params';
+import { w4ConfigParams } from './w4-params';
 
 const S24 = 'physics-spec.md 2.4';
 const S26 = 'physics-spec.md 2.6 [S8] (single source; verify in IEC 60076-7)';
@@ -161,6 +163,8 @@ export function buildAssetConfig(options: AssetOptions = {}): AssetConfig {
       ...limitParams(),
       ...dgaTableParams(o2n2Basis, ageClass, ratePeriod),
       ...dgaRateConfigParams(),
+      ...w3ConfigParams(),
+      ...w4ConfigParams(),
     },
   };
 }

@@ -55,9 +55,9 @@ where `contracts-v1` goes beyond or interprets the plan, so nothing is a surpris
 
 ---
 
-## CC-002: blank thermal parameters cannot be a null output (W1, 2026-11-25), PROPOSED, NOT APPLIED
+## CC-002: blank thermal parameters cannot be a null output (W1, 2026-11-25), ACCEPTED (Option 1, 2026-11-27)
 
-No file in `packages/shared` was changed by W1. This entry asks for a decision.
+No file in `packages/shared` was changed. Option 1 was accepted by the tech lead / user on 2026-11-27: keep the frozen contract as-is and treat blank thermal/aging parameters as a startup 422 (`UnavailableParameterError`).
 
 **Problem.** Build plan section 6 says a blank parameter makes the dependent output `null` plus a
 flag, and AT10 tests that. In `TwinOutput`, `thermal.topOilModelC`, `thermal.hotSpotC`,
@@ -91,3 +91,22 @@ additive change. Decide before W6 starts.
   `twin-core` validates `cooling` against the eight spec 2.3 columns
   (`ONAN_DIST, ONAN, ONAN_RESTRICTED, ONAF, ONAF_RESTRICTED, OF, OF_RESTRICTED, OD`) and throws
   `ValidationError` otherwise, so narrowing the schema to an enum is optional, not required.
+
+---
+
+## CC-003: optional forecast block on TwinOutput (W3, 2026-11-27), ACCEPTED
+
+Resolves CC-001 open question 1 before W3 implementation (decision: tech lead / user).
+
+- **What changed (`packages/shared/src/schemas/twin-output.ts`):**
+  - Added `GasTimeToLimitForecastSchema`, `HealthTrendForecastSchema`, `TwinForecastSchema`, and
+    their inferred TypeScript types (`GasTimeToLimitForecast`, `HealthTrendForecast`, `TwinForecast`).
+  - Added optional `forecast?: TwinForecast` to `TwinOutputSchema`.
+  - Added forecast metric IDs to `METRIC_IDS`: `'forecast.rulHoursProjected'`,
+    `'forecast.healthTrend'`, `'forecast.gasTimeToLimit'`, and per-gas
+    `'forecast.gasTimeToLimit.<GAS>'`.
+- **Why:** Keeps ADR-5 intact (replay at `?at=ISO` and SSE `tick` carry everything computed at
+  that tick, and `explain(out, metricId)` operates directly on `TwinOutput`). Making `forecast`
+  optional preserves full backwards compatibility with `contracts-v1` mocks and fixtures.
+- **Who is affected:** W3 (computes `forecast` on each `step` and registers forecast `explain`
+  entries), W6/W7/W8 (optional `output.forecast` available on ticks and explain).

@@ -87,7 +87,39 @@ describe('TwinOutputSchema', () => {
     expect(new Set(METRIC_IDS).size).toBe(METRIC_IDS.length);
     for (const gas of GAS_KEYS) {
       expect(METRIC_IDS).toContain(`dga.gas.${gas}`);
+      expect(METRIC_IDS).toContain(`forecast.gasTimeToLimit.${gas}`);
     }
+    expect(METRIC_IDS).toContain('forecast.rulHoursProjected');
+    expect(METRIC_IDS).toContain('forecast.healthTrend');
+    expect(METRIC_IDS).toContain('forecast.gasTimeToLimit');
+  });
+
+  it('accepts an optional forecast block on TwinOutput', () => {
+    const out = makeTwinOutput({
+      forecast: {
+        rulHoursProjected: 150000,
+        projectedFaa: 1,
+        gasTimeToLimit: {
+          C2H4: {
+            limitPpm: 100,
+            limitTable: 2,
+            hoursToLimit: 240,
+            lowHours: 200,
+            highHours: 300,
+          },
+          H2: null,
+        },
+        healthTrend: {
+          slopePerHour: -0.1,
+          slopePerDay: -2.4,
+          sampleCount: 12,
+          projectedIn24h: 89.6,
+          projectedIn7d: 75.2,
+          label: 'if the trend continues',
+        },
+      },
+    });
+    expect(TwinOutputSchema.safeParse(out).success).toBe(true);
   });
 });
 
