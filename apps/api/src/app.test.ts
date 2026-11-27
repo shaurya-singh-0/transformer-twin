@@ -63,7 +63,7 @@ afterEach(async () => {
   await Promise.all(handlesToClose.splice(0).map((h) => h.close()));
 });
 
-describe('API health, assets, CORS, and error handling', () => {
+describe.runIf(loopbackAvailable)('API health, assets, CORS, and error handling', () => {
   it('returns ok on /health and degraded (503) when store ping fails', async () => {
     const store = new InMemoryStore();
     const { app } = await makeApp({ store });
@@ -128,222 +128,228 @@ describe('API health, assets, CORS, and error handling', () => {
   });
 });
 
-describe('Ingestion, idempotency, out-of-order handling, and snapshot resume', () => {
-  it('ingests readings idempotently across timezone offsets and rejects out-of-order new ticks', async () => {
-    const { app } = await makeApp();
+describe.runIf(loopbackAvailable)(
+  'Ingestion, idempotency, out-of-order handling, and snapshot resume',
+  () => {
+    it('ingests readings idempotently across timezone offsets and rejects out-of-order new ticks', async () => {
+      const { app } = await makeApp();
 
-    const r1 = makeReading({ ts: '2026-01-15T00:00:00.000Z' });
-    const r2 = makeReading({ ts: '2026-01-15T00:05:00.000Z', loadK: 0.9 });
+      const r1 = makeReading({ ts: '2026-01-15T00:00:00.000Z' });
+      const r2 = makeReading({ ts: '2026-01-15T00:05:00.000Z', loadK: 0.9 });
 
-    const res1 = await request(app).post('/api/ingest').send(r1);
-    expect(res1.status).toBe(200);
-    expect(IngestResponseSchema.parse(res1.body)).toEqual({
-      accepted: true,
-      duplicate: false,
-      ts: '2026-01-15T00:00:00.000Z',
+      const res1 = await request(app).post('/api/ingest').send(r1);
+      expect(res1.status).toBe(200);
+      expect(IngestResponseSchema.parse(res1.body)).toEqual({
+        accepted: true,
+        duplicate: false,
+        ts: '2026-01-15T00:00:00.000Z',
+      });
+
+      // Same instant in +05:30 offset is treated as duplicate
+      const dupOffset = await request(app)
+        .post('/api/ingest')
+        .send({ ...r1, ts: '2026-01-15T05:30:00.000+05:30' });
+      expect(dupOffset.status).toBe(200);
+      expect(IngestResponseSchema.parse(dupOffset.body)).toEqual({
+        accepted: false,
+        duplicate: true,
+        ts: '2026-01-15T00:00:00.000Z',
+      });
+
+      const res2 = await request(app).post('/api/ingest').send(r2);
+      expect(res2.status).toBe(200);
+      expect(res2.body.accepted).toBe(true);
+
+      // Re-posting an earlier already-ingested ts is still idempotent
+      const dupEarlier = await request(app).post('/api/ingest').send(r1);
+      expect(dupEarlier.status).toBe(200);
+      expect(dupEarlier.body.duplicate).toBe(true);
+
+      // Out-of-order unseen timestamp is rejected with 400
+      const ooo = await request(app)
+        .post('/api/ingest')
+        .send(makeReading({ ts: '2026-01-15T00:02:00.000Z' }));
+      expect(ooo.status).toBe(400);
+      expect(ApiErrorSchema.parse(ooo.body).error.code).toBe('validation_error');
     });
 
-    // Same instant in +05:30 offset is treated as duplicate
-    const dupOffset = await request(app)
-      .post('/api/ingest')
-      .send({ ...r1, ts: '2026-01-15T05:30:00.000+05:30' });
-    expect(dupOffset.status).toBe(200);
-    expect(IngestResponseSchema.parse(dupOffset.body)).toEqual({
-      accepted: false,
-      duplicate: true,
-      ts: '2026-01-15T00:00:00.000Z',
+    it('validates batch size limits and reports accepted + duplicate counts', async () => {
+      const { app } = await makeApp({ maxBatchSize: 10 });
+      const r1 = makeReading({ ts: '2026-01-15T00:00:00.000Z' });
+      const r2 = makeReading({ ts: '2026-01-15T00:05:00.000Z' });
+      const r3 = makeReading({ ts: '2026-01-15T00:10:00.000Z' });
+
+      const emptyRes = await request(app).post('/api/ingest/batch').send({ readings: [] });
+      expect(emptyRes.status).toBe(400);
+
+      const tooBig = Array.from({ length: 11 }, (_, i) =>
+        makeReading({ ts: new Date(Date.UTC(2026, 0, 15, 0, i * 5)).toISOString() }),
+      );
+      const tooBigRes = await request(app).post('/api/ingest/batch').send({ readings: tooBig });
+      expect(tooBigRes.status).toBe(400);
+      expect(ApiErrorSchema.parse(tooBigRes.body).error.code).toBe('validation_error');
+
+      await request(app).post('/api/ingest').send(r1);
+      const batchRes = await request(app)
+        .post('/api/ingest/batch')
+        .send({ readings: [r1, r2, r3] });
+      expect(batchRes.status).toBe(200);
+      expect(IngestBatchResponseSchema.parse(batchRes.body)).toEqual({
+        accepted: 2,
+        duplicates: 1,
+      });
     });
 
-    const res2 = await request(app).post('/api/ingest').send(r2);
-    expect(res2.status).toBe(200);
-    expect(res2.body.accepted).toBe(true);
+    it('resumes identically from persisted TwinSnapshot and AlertEngineState after restart', async () => {
+      const sharedStore = new InMemoryStore();
+      const sim = createSimulator({ scenario: 'heatwave', seed: 7 });
+      const { readings } = sim.stepBatch(30);
 
-    // Re-posting an earlier already-ingested ts is still idempotent
-    const dupEarlier = await request(app).post('/api/ingest').send(r1);
-    expect(dupEarlier.status).toBe(200);
-    expect(dupEarlier.body.duplicate).toBe(true);
+      const api1 = await makeApp({ store: sharedStore });
+      await request(api1.app)
+        .post('/api/ingest/batch')
+        .send({ readings: readings.slice(0, 15) });
 
-    // Out-of-order unseen timestamp is rejected with 400
-    const ooo = await request(app)
-      .post('/api/ingest')
-      .send(makeReading({ ts: '2026-01-15T00:02:00.000Z' }));
-    expect(ooo.status).toBe(400);
-    expect(ApiErrorSchema.parse(ooo.body).error.code).toBe('validation_error');
-  });
+      // Simulate process restart with fresh TwinService reading from sharedStore
+      const api2 = await makeApp({ store: sharedStore });
+      await request(api2.app)
+        .post('/api/ingest/batch')
+        .send({ readings: readings.slice(15) });
+      const resumedFinal = await request(api2.app).get('/api/assets/TR-01/state');
 
-  it('validates batch size limits and reports accepted + duplicate counts', async () => {
-    const { app } = await makeApp({ maxBatchSize: 10 });
-    const r1 = makeReading({ ts: '2026-01-15T00:00:00.000Z' });
-    const r2 = makeReading({ ts: '2026-01-15T00:05:00.000Z' });
-    const r3 = makeReading({ ts: '2026-01-15T00:10:00.000Z' });
+      // Compare against continuous single-instance run
+      const continuous = await makeApp();
+      await request(continuous.app).post('/api/ingest/batch').send({ readings });
+      const continuousFinal = await request(continuous.app).get('/api/assets/TR-01/state');
 
-    const emptyRes = await request(app).post('/api/ingest/batch').send({ readings: [] });
-    expect(emptyRes.status).toBe(400);
-
-    const tooBig = Array.from({ length: 11 }, (_, i) =>
-      makeReading({ ts: new Date(Date.UTC(2026, 0, 15, 0, i * 5)).toISOString() }),
-    );
-    const tooBigRes = await request(app).post('/api/ingest/batch').send({ readings: tooBig });
-    expect(tooBigRes.status).toBe(400);
-    expect(ApiErrorSchema.parse(tooBigRes.body).error.code).toBe('validation_error');
-
-    await request(app).post('/api/ingest').send(r1);
-    const batchRes = await request(app)
-      .post('/api/ingest/batch')
-      .send({ readings: [r1, r2, r3] });
-    expect(batchRes.status).toBe(200);
-    expect(IngestBatchResponseSchema.parse(batchRes.body)).toEqual({
-      accepted: 2,
-      duplicates: 1,
+      expect(resumedFinal.body).toEqual(continuousFinal.body);
     });
-  });
+  },
+);
 
-  it('resumes identically from persisted TwinSnapshot and AlertEngineState after restart', async () => {
-    const sharedStore = new InMemoryStore();
-    const sim = createSimulator({ scenario: 'heatwave', seed: 7 });
-    const { readings } = sim.stepBatch(30);
+describe.runIf(loopbackAvailable)(
+  'State replay (AT6), history downsampling, what-if (AT7), explain, and alerts',
+  () => {
+    it('downsamples history server-side while preserving peaks and alert markers', async () => {
+      const { app } = await makeApp();
+      const sim = createSimulator({ scenario: 'heatwave', seed: 3 });
+      // 288 ticks = 24 hours of 5-minute simulated ticks
+      const { readings } = sim.stepBatch(288);
 
-    const api1 = await makeApp({ store: sharedStore });
-    await request(api1.app)
-      .post('/api/ingest/batch')
-      .send({ readings: readings.slice(0, 15) });
+      const ingest = await request(app).post('/api/ingest/batch').send({ readings });
+      expect(ingest.status).toBe(200);
+      expect(ingest.body.accepted).toBe(288);
 
-    // Simulate process restart with fresh TwinService reading from sharedStore
-    const api2 = await makeApp({ store: sharedStore });
-    await request(api2.app)
-      .post('/api/ingest/batch')
-      .send({ readings: readings.slice(15) });
-    const resumedFinal = await request(api2.app).get('/api/assets/TR-01/state');
+      const from = readings[0]!.ts;
+      const to = readings[readings.length - 1]!.ts;
+      const histRes = await request(app)
+        .get('/api/assets/TR-01/history')
+        .query({ from, to, points: 48 });
+      expect(histRes.status).toBe(200);
+      const history = HistoryResponseSchema.parse(histRes.body);
+      expect(history.points.length).toBeGreaterThan(10);
+      expect(history.points.length).toBeLessThanOrEqual(48);
+      expect(history.alerts.length).toBeGreaterThan(0);
 
-    // Compare against continuous single-instance run
-    const continuous = await makeApp();
-    await request(continuous.app).post('/api/ingest/batch').send({ readings });
-    const continuousFinal = await request(continuous.app).get('/api/assets/TR-01/state');
+      const badRange = await request(app)
+        .get('/api/assets/TR-01/history')
+        .query({ from: to, to: from });
+      expect(badRange.status).toBe(400);
+    });
 
-    expect(resumedFinal.body).toEqual(continuousFinal.body);
-  });
-});
+    it('supports replay (?at=ISO) for state, explain, and alert states including ack/clear', async () => {
+      const { app } = await makeApp();
+      const sim = createSimulator({ scenario: 'arcing', seed: 11 });
+      const { readings } = sim.stepBatch(40);
+      await request(app).post('/api/ingest/batch').send({ readings });
 
-describe('State replay (AT6), history downsampling, what-if (AT7), explain, and alerts', () => {
-  it('downsamples history server-side while preserving peaks and alert markers', async () => {
-    const { app } = await makeApp();
-    const sim = createSimulator({ scenario: 'heatwave', seed: 3 });
-    // 288 ticks = 24 hours of 5-minute simulated ticks
-    const { readings } = sim.stepBatch(288);
+      // State replay at tick 10
+      const targetTs = readings[10]!.ts;
+      const stateAtRes = await request(app).get('/api/assets/TR-01/state').query({ at: targetTs });
+      expect(stateAtRes.status).toBe(200);
+      const stateAt = StateResponseSchema.parse(stateAtRes.body);
+      expect(stateAt.reading.ts).toBe(targetTs);
+      expect(stateAt.output.ts).toBe(targetTs);
 
-    const ingest = await request(app).post('/api/ingest/batch').send({ readings });
-    expect(ingest.status).toBe(200);
-    expect(ingest.body.accepted).toBe(288);
+      // Explain at historical timestamp
+      const explainRes = await request(app)
+        .get('/api/assets/TR-01/explain/thermal.hotSpotC')
+        .query({ at: targetTs });
+      expect(explainRes.status).toBe(200);
+      const explained = ExplainEntrySchema.parse(explainRes.body);
+      expect(explained.value).toBe(stateAt.output.thermal.hotSpotC);
 
-    const from = readings[0]!.ts;
-    const to = readings[readings.length - 1]!.ts;
-    const histRes = await request(app)
-      .get('/api/assets/TR-01/history')
-      .query({ from, to, points: 48 });
-    expect(histRes.status).toBe(200);
-    const history = HistoryResponseSchema.parse(histRes.body);
-    expect(history.points.length).toBeGreaterThan(10);
-    expect(history.points.length).toBeLessThanOrEqual(48);
-    expect(history.alerts.length).toBeGreaterThan(0);
+      // Unknown metricId -> 404
+      const badExplain = await request(app).get('/api/assets/TR-01/explain/no.such.metric');
+      expect(badExplain.status).toBe(404);
 
-    const badRange = await request(app)
-      .get('/api/assets/TR-01/history')
-      .query({ from: to, to: from });
-    expect(badRange.status).toBe(400);
-  });
+      // Alerts raised during arcing
+      const alertsRes = await request(app).get('/api/assets/TR-01/alerts');
+      expect(alertsRes.status).toBe(200);
+      const alerts = AlertsResponseSchema.parse(alertsRes.body).alerts;
+      expect(alerts.length).toBeGreaterThan(0);
 
-  it('supports replay (?at=ISO) for state, explain, and alert states including ack/clear', async () => {
-    const { app } = await makeApp();
-    const sim = createSimulator({ scenario: 'arcing', seed: 11 });
-    const { readings } = sim.stepBatch(40);
-    await request(app).post('/api/ingest/batch').send({ readings });
+      const firstAlert = alerts[0]!;
+      const ackRes = await request(app).post(`/api/alerts/${firstAlert.id}/ack`);
+      expect(ackRes.status).toBe(200);
+      const acked = AckResponseSchema.parse(ackRes.body).alert;
+      expect(acked.ackedAt).toBe(readings[readings.length - 1]!.ts);
 
-    // State replay at tick 10
-    const targetTs = readings[10]!.ts;
-    const stateAtRes = await request(app).get('/api/assets/TR-01/state').query({ at: targetTs });
-    expect(stateAtRes.status).toBe(200);
-    const stateAt = StateResponseSchema.parse(stateAtRes.body);
-    expect(stateAt.reading.ts).toBe(targetTs);
-    expect(stateAt.output.ts).toBe(targetTs);
+      // Idempotent second ack
+      const ackRes2 = await request(app).post(`/api/alerts/${firstAlert.id}/ack`);
+      expect(ackRes2.status).toBe(200);
+      expect(ackRes2.body.alert.ackedAt).toBe(acked.ackedAt);
 
-    // Explain at historical timestamp
-    const explainRes = await request(app)
-      .get('/api/assets/TR-01/explain/thermal.hotSpotC')
-      .query({ at: targetTs });
-    expect(explainRes.status).toBe(200);
-    const explained = ExplainEntrySchema.parse(explainRes.body);
-    expect(explained.value).toBe(stateAt.output.thermal.hotSpotC);
+      // Replay alerts right when firstAlert was raised -> ackedAt should NOT exist yet as-of raisedAt
+      const replayAlertsRes = await request(app)
+        .get('/api/assets/TR-01/alerts')
+        .query({ at: firstAlert.raisedAt, state: 'raised' });
+      expect(replayAlertsRes.status).toBe(200);
+      const replayed = AlertsResponseSchema.parse(replayAlertsRes.body).alerts;
+      const match = replayed.find((a) => a.id === firstAlert.id);
+      expect(match).toBeDefined();
+      expect(match?.ackedAt).toBeUndefined();
 
-    // Unknown metricId -> 404
-    const badExplain = await request(app).get('/api/assets/TR-01/explain/no.such.metric');
-    expect(badExplain.status).toBe(404);
+      // Unknown alert ack -> 404
+      const missingAck = await request(app).post('/api/alerts/alr-9999/ack');
+      expect(missingAck.status).toBe(404);
+    });
 
-    // Alerts raised during arcing
-    const alertsRes = await request(app).get('/api/assets/TR-01/alerts');
-    expect(alertsRes.status).toBe(200);
-    const alerts = AlertsResponseSchema.parse(alertsRes.body).alerts;
-    expect(alerts.length).toBeGreaterThan(0);
+    it('returns 409 conflict when acknowledging a cleared alert', async () => {
+      const { app } = await makeApp();
+      // Heatwave rises >120C then recovers so warning clears
+      const sim = createSimulator({ scenario: 'heatwave', seed: 2 });
+      const { readings } = sim.stepBatch(144);
+      await request(app).post('/api/ingest/batch').send({ readings });
 
-    const firstAlert = alerts[0]!;
-    const ackRes = await request(app).post(`/api/alerts/${firstAlert.id}/ack`);
-    expect(ackRes.status).toBe(200);
-    const acked = AckResponseSchema.parse(ackRes.body).alert;
-    expect(acked.ackedAt).toBe(readings[readings.length - 1]!.ts);
+      const clearedRes = await request(app)
+        .get('/api/assets/TR-01/alerts')
+        .query({ state: 'cleared' });
+      expect(clearedRes.status).toBe(200);
+      const cleared = AlertsResponseSchema.parse(clearedRes.body).alerts;
+      expect(cleared.length).toBeGreaterThan(0);
 
-    // Idempotent second ack
-    const ackRes2 = await request(app).post(`/api/alerts/${firstAlert.id}/ack`);
-    expect(ackRes2.status).toBe(200);
-    expect(ackRes2.body.alert.ackedAt).toBe(acked.ackedAt);
+      const ackCleared = await request(app).post(`/api/alerts/${cleared[0]!.id}/ack`);
+      expect(ackCleared.status).toBe(409);
+      expect(ApiErrorSchema.parse(ackCleared.body).error.code).toBe('conflict');
+    });
 
-    // Replay alerts right when firstAlert was raised -> ackedAt should NOT exist yet as-of raisedAt
-    const replayAlertsRes = await request(app)
-      .get('/api/assets/TR-01/alerts')
-      .query({ at: firstAlert.raisedAt, state: 'raised' });
-    expect(replayAlertsRes.status).toBe(200);
-    const replayed = AlertsResponseSchema.parse(replayAlertsRes.body).alerts;
-    const match = replayed.find((a) => a.id === firstAlert.id);
-    expect(match).toBeDefined();
-    expect(match?.ackedAt).toBeUndefined();
+    it('computes what-if (AT7: K=1.2, 30 C ambient approaches ~127.5 C)', async () => {
+      const { app } = await makeApp();
+      const res = await request(app)
+        .post('/api/assets/TR-01/whatif')
+        .send({ loadK: 1.2, ambientC: 30, durationMin: 240 });
+      expect(res.status).toBe(200);
+      const result = WhatIfResultSchema.parse(res.body);
+      expect(result.steady.hotSpotC).toBeCloseTo(127.49, 1);
+      for (let i = 1; i < result.trace.length; i += 1) {
+        expect(result.trace[i]!.hotSpotC).toBeGreaterThanOrEqual(result.trace[i - 1]!.hotSpotC);
+      }
+    });
+  },
+);
 
-    // Unknown alert ack -> 404
-    const missingAck = await request(app).post('/api/alerts/alr-9999/ack');
-    expect(missingAck.status).toBe(404);
-  });
-
-  it('returns 409 conflict when acknowledging a cleared alert', async () => {
-    const { app } = await makeApp();
-    // Heatwave rises >120C then recovers so warning clears
-    const sim = createSimulator({ scenario: 'heatwave', seed: 2 });
-    const { readings } = sim.stepBatch(144);
-    await request(app).post('/api/ingest/batch').send({ readings });
-
-    const clearedRes = await request(app)
-      .get('/api/assets/TR-01/alerts')
-      .query({ state: 'cleared' });
-    expect(clearedRes.status).toBe(200);
-    const cleared = AlertsResponseSchema.parse(clearedRes.body).alerts;
-    expect(cleared.length).toBeGreaterThan(0);
-
-    const ackCleared = await request(app).post(`/api/alerts/${cleared[0]!.id}/ack`);
-    expect(ackCleared.status).toBe(409);
-    expect(ApiErrorSchema.parse(ackCleared.body).error.code).toBe('conflict');
-  });
-
-  it('computes what-if (AT7: K=1.2, 30 C ambient approaches ~127.5 C)', async () => {
-    const { app } = await makeApp();
-    const res = await request(app)
-      .post('/api/assets/TR-01/whatif')
-      .send({ loadK: 1.2, ambientC: 30, durationMin: 240 });
-    expect(res.status).toBe(200);
-    const result = WhatIfResultSchema.parse(res.body);
-    expect(result.steady.hotSpotC).toBeCloseTo(127.49, 1);
-    for (let i = 1; i < result.trace.length; i += 1) {
-      expect(result.trace[i]!.hotSpotC).toBeGreaterThanOrEqual(result.trace[i - 1]!.hotSpotC);
-    }
-  });
-});
-
-describe('Simulator control proxy and reset', () => {
+describe.runIf(loopbackAvailable)('Simulator control proxy and reset', () => {
   it('proxies status, scenario, speed, and reset to simulator controller and resets API run state', async () => {
     const simCtrl = createSimulatorController({ logLevel: 'silent', seed: 1 });
     const simProxy = createSimProxy('http://sim.local', async (input, init) => {
