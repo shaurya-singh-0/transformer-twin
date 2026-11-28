@@ -82,14 +82,20 @@ export function downsampleTicks(
     return ticks.map(tickToHistoryPoint);
   }
 
-  const fromMs = Date.parse(normalizeTs(fromIso));
-  const toMs = Date.parse(normalizeTs(toIso));
-  const bucketMs = computeBucketWidthMs(fromMs, toMs, targetPoints);
+  const reqFromMs = Date.parse(normalizeTs(fromIso));
+  const reqToMs = Date.parse(normalizeTs(toIso));
+  const dataFromMs = Date.parse(ticks[0]!.reading.ts);
+  const dataToMs = Date.parse(ticks[ticks.length - 1]!.reading.ts);
+  const fromMs = Math.max(reqFromMs, dataFromMs);
+  const toMs = Math.min(reqToMs, dataToMs);
+  const effectiveFromMs = fromMs <= toMs ? fromMs : dataFromMs;
+  const effectiveToMs = fromMs <= toMs ? toMs : dataToMs;
+  const bucketMs = computeBucketWidthMs(effectiveFromMs, effectiveToMs, targetPoints);
 
   const buckets = new Map<number, Tick[]>();
   for (const tick of ticks) {
     const tMs = Date.parse(tick.reading.ts);
-    const idx = Math.max(0, Math.floor((tMs - fromMs) / bucketMs));
+    const idx = Math.max(0, Math.floor((tMs - effectiveFromMs) / bucketMs));
     const list = buckets.get(idx);
     if (list) {
       list.push(tick);

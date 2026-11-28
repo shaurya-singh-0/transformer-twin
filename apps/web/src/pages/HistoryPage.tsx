@@ -62,9 +62,10 @@ export function HistoryPage() {
 
   const latestKnownIso = liveTick?.output.ts ?? simStatus?.simTime ?? null;
 
-  // Initialize anchor once liveTick/simTime is known, and update on scenario/reset changes.
+  // Initialize anchor once liveTick/simTime is known, and re-sync if simTime resets backward.
   useEffect(() => {
-    if (anchorIso === null && latestKnownIso !== null) {
+    if (latestKnownIso === null) return;
+    if (anchorIso === null || Date.parse(latestKnownIso) < Date.parse(anchorIso)) {
       setAnchorIso(latestKnownIso);
     }
   }, [anchorIso, latestKnownIso]);

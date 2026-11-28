@@ -3,7 +3,7 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-27 · **Repo:** `transformer-twin/` · **Current phase:** P3 Differentiate (W8 done)
+**Last updated:** 2026-11-28 · **Repo:** `transformer-twin/` · **Current phase:** P3 Differentiate (W8 done + post-W8 audit fixes)
 
 ## Where we are
 
@@ -24,7 +24,7 @@ for physics it is `physics-spec.md` v0.2.
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
 
 **G1 (Build in parallel), progress:** golden thermal test passes ✅ · Duval vectors pass ✅ · each
-package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run), CI has never run · each worker demo-able alone: W0, W1, W2, W3, W4, W5, W6, W7, and W8.
+package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP and MongoDB tests guarded by `canUseLoopback()` / `canUseMongo()` for sandboxed environments; in-process Supertest/handler tests always run) and green in GitHub Actions (`Verify (Node 22)` + `Validate Docker Compose`) ✅ · Docker Compose full stack (`mongo`, `api`, `simulator`, `web`) built and verified healthy ✅ · each worker demo-able alone: W0, W1, W2, W3, W4, W5, W6, W7, and W8.
 
 ## Needs your attention
 
@@ -54,6 +54,14 @@ package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP
 ## Job log
 
 Newest first.
+
+### Post-W8 audit fixes (done 2026-11-28)
+
+**Built**
+
+- `packages/twin-core/src/alerts/engine.ts`, `packages/twin-core/src/config/w4-params.ts`, `packages/twin-core/src/alerts/alerts.test.ts`: eliminated `dga.c2h2.rising` chatter (130 raises in 4000-tick `arcing`, 61 false raises at 1 ppm in `thermal_fault`) by replacing 1-tick EWMA derivative spikes with a 288-sample (24 h) rolling EWMA OLS window (`regressGasRate`), requiring `>= 15 min` window and `>= 2.0 ppm` net gas rise, raising `alerts.c2h2.minPpm` to `1.5 ppm`, and adding rate hysteresis (`<= 25 ppm/yr` for `6` ticks) while keeping concentration hysteresis clearing (`offDelay = 2`).
+- `apps/api/src/store/history.ts`, `apps/api/src/store/mongo.ts`, `apps/api/src/store/history.test.ts`, `apps/api/src/app.test.ts`, `apps/web/src/pages/HistoryPage.tsx`: clamped downsampling bucket widths in `downsampleTicks` and `MongoStore.getHistory` to actual `[firstTick, lastTick]` timestamps within `[from, to]` so wide ranges return `~points` instead of collapsing into 1 bucket; ensured `HistoryPage` re-syncs its anchor if `simTime` resets backward.
+- `apps/web/package.json` (`3b42806`): added missing `vite: ^6.4.6` devDependency matching `pnpm-lock.yaml`, unblocking `pnpm install --frozen-lockfile` in GitHub Actions CI.
 
 ### W8: Web, history, replay, what-if, gas, and explain (done 2026-11-27)
 
@@ -477,4 +485,4 @@ year, tagged "ours" as part of the open ADR-7.
 
 ## Next job
 
-**W7 (Web live dashboard)** and **W8 (Web history/what-if/gas)** are ready to build and integrate directly against `apps/api` and `apps/simulator`.
+**W9 (QA, docs, research note, deploy)** is next: final end-to-end QA, full README/docs polish, research note, and production `Dockerfile` optimisation.

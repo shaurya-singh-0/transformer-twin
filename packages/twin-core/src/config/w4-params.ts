@@ -60,8 +60,8 @@ export function w4ConfigParams(): Record<string, ConfigParam> {
       'K',
     ),
     [ALERT_CONFIG_KEYS.c2h2MinPpm]: ours(
-      0.5,
-      `${S73}: minimum smoothed C2H2 concentration before rising-acetylene alert triggers (suppresses sub-ppm sensor noise)`,
+      1.5,
+      `${S73}: minimum smoothed C2H2 concentration before rising-acetylene alert triggers (above 1.0 ppm quantization floor and Table 1 = 1 ppm)`,
       'ppm',
     ),
     [ALERT_CONFIG_KEYS.c2h2MinRatePerYear]: ours(

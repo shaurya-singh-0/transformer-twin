@@ -4,10 +4,10 @@ A web app that shows the live condition of one simulated power transformer (TR-0
 physics-based model, with alerts, history, replay and a what-if simulator. Every number can explain
 itself (formula, standard, thresholds).
 
-> **Status: work in progress.** W0 (platform and contracts), W1 (thermal + aging), W2 (DGA),
-> W3 (PD, health, forecast, explain), W4 (alert engine), W5 (simulator), and W6 (API and
-> persistence) are done. The web dashboard is still a stub. W9 replaces this README with the full
-> version. Track progress in [`project.md`](./project.md).
+> **Status:** W0 (platform and contracts), W1 (thermal + aging), W2 (DGA), W3 (PD, health, forecast,
+> explain), W4 (alert engine), W5 (simulator), W6 (API and persistence), W7 (live web dashboard), and
+> W8 (history, replay, what-if, gas, explain) are done. W9 (QA, docs, research note, deploy polish)
+> is next. Track progress in [`project.md`](./project.md).
 
 ## Quick start
 
@@ -25,8 +25,10 @@ cp .env.example .env   # optional, defaults work
 docker compose up --build
 ```
 
-The stack starts MongoDB and three stub services. Open <http://localhost:5173> for the placeholder
-page, or <http://localhost:4000/health> for the API.
+The stack starts MongoDB, API, simulator, and the React dashboard. Open <http://localhost:5173>
+for the web UI, <http://localhost:4000/health> for the API, or <http://localhost:4001/health> for
+the simulator. For standalone UI mock mode without Docker/Mongo, run
+`pnpm --filter @twin/web dev` and open <http://localhost:5173/?mock=1>.
 
 ## Layout
 

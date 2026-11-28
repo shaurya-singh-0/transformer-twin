@@ -251,6 +251,14 @@ describe.runIf(loopbackAvailable)(
       expect(history.points.length).toBeLessThanOrEqual(48);
       expect(history.alerts.length).toBeGreaterThan(0);
 
+      // Wide range spanning years must still clamp bucket sizing to actual data timestamps
+      const wideRes = await request(app)
+        .get('/api/assets/TR-01/history')
+        .query({ from: '2000-01-01T00:00:00.000Z', to: '2100-01-01T00:00:00.000Z', points: 48 });
+      expect(wideRes.status).toBe(200);
+      const wideHistory = HistoryResponseSchema.parse(wideRes.body);
+      expect(wideHistory.points.length).toBe(48);
+
       const badRange = await request(app)
         .get('/api/assets/TR-01/history')
         .query({ from: to, to: from });

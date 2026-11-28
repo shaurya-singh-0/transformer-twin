@@ -337,11 +337,25 @@ export class MongoStore implements TwinStore {
         .toArray();
       points = docs.map((d) => tickToHistoryPoint({ reading: d.reading, output: d.output }));
     } else {
-      const bucketMs = computeBucketWidthMs(fromMs, toMs, targetPoints);
+      const [firstDoc, lastDoc] = await Promise.all([
+        this.twinStatesCol().findOne(match, {
+          sort: { tsDate: 1 },
+          projection: { _id: 0, tsDate: 1 },
+        }),
+        this.twinStatesCol().findOne(match, {
+          sort: { tsDate: -1 },
+          projection: { _id: 0, tsDate: 1 },
+        }),
+      ]);
+      const dataFromMs = firstDoc ? Math.max(fromMs, firstDoc.tsDate.getTime()) : fromMs;
+      const dataToMs = lastDoc ? Math.min(toMs, lastDoc.tsDate.getTime()) : toMs;
+      const effectiveFromMs = dataFromMs <= dataToMs ? dataFromMs : fromMs;
+      const effectiveToMs = dataFromMs <= dataToMs ? dataToMs : toMs;
+      const bucketMs = computeBucketWidthMs(effectiveFromMs, effectiveToMs, targetPoints);
       const groupStage: Record<string, unknown> = {
         _id: {
           $floor: {
-            $divide: [{ $subtract: [{ $toLong: '$tsDate' }, fromMs] }, bucketMs],
+            $divide: [{ $subtract: [{ $toLong: '$tsDate' }, effectiveFromMs] }, bucketMs],
           },
         },
         ts: { $max: '$ts' },

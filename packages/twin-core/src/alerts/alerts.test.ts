@@ -225,6 +225,53 @@ describe('alert engine rules, hysteresis, on-delay, and state machine', () => {
     expect(engine.openAlerts()).toEqual([]);
   });
 
+  it('suppresses C2H2 quantization chatter, enforces rate hysteresis/off-delay, and avoids re-raising while active', () => {
+    const engine = createAlertEngine(cfg);
+
+    // 1 ppm quantization jumps around trace levels (0 <-> 1 ppm) must NOT fire dga.c2h2.rising.
+    for (let i = 0; i < 60; i += 1) {
+      const ppm = i >= 12 && i % 2 === 0 ? 1 : 0;
+      const res = engine.step(
+        makeOutput(i, { overallStatus: 1, c2h2Ppm: ppm, c2h2RatePerYear: 450 }),
+        5,
+      );
+      expect(res.raised.some((a) => a.ruleId === 'dga.c2h2.rising')).toBe(false);
+    }
+
+    // Real C2H2 rise raises dga.c2h2.rising once with a bounded, readable rate.
+    let tick = 60;
+    for (let step = 1; step <= 6; step += 1) {
+      engine.step(
+        makeOutput(tick++, {
+          overallStatus: 3,
+          c2h2Ppm: step * 15,
+          c2h2RatePerYear: 200_000,
+        }),
+        5,
+      );
+    }
+    const raised = engine.allAlerts().filter((a) => a.ruleId === 'dga.c2h2.rising');
+    expect(raised).toHaveLength(1);
+    expect(raised[0]!.evidence.value).toBeGreaterThan(50);
+    expect(raised[0]!.evidence.value).toBeLessThan(1_000_000);
+
+    // Brief noisy dip below clearRateFloor (< 6 ticks) must NOT clear or re-raise while active.
+    for (let j = 0; j < 4; j += 1) {
+      engine.step(
+        makeOutput(tick++, { overallStatus: 3, c2h2Ppm: 90 - j * 2, c2h2RatePerYear: -100 }),
+        5,
+      );
+    }
+    expect(engine.openAlerts().some((a) => a.ruleId === 'dga.c2h2.rising')).toBe(true);
+    expect(engine.allAlerts().filter((a) => a.ruleId === 'dga.c2h2.rising')).toHaveLength(1);
+
+    // Sustained flat plateau (rate stays <= 25 ppm/yr over rolling window for >= 6 ticks) clears cleanly.
+    for (let j = 0; j < 300; j += 1) {
+      engine.step(makeOutput(tick++, { overallStatus: 3, c2h2Ppm: 90, c2h2RatePerYear: 0 }), 5);
+    }
+    expect(engine.openAlerts().some((a) => a.ruleId === 'dga.c2h2.rising')).toBe(false);
+  });
+
   it('triggers PD rising warning and Health warning/critical rules', () => {
     const engine = createAlertEngine(cfg);
 

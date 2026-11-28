@@ -12,11 +12,11 @@ import {
   fromZodError,
   IsoTimestampSchema,
   type Level,
-  MINUTES_PER_YEAR,
   NotFoundError,
   type TwinOutput,
   ValidationError,
 } from '@twin/shared';
+import { regressGasRate } from '../dga/rate';
 import { type AlarmKpis, computeAlarmKpis } from './kpis';
 import { type AlertParams, requireAlertParams } from './params';
 
@@ -35,12 +35,20 @@ export const ALERT_RULE_IDS = [
 
 export type AlertRuleId = (typeof ALERT_RULE_IDS)[number];
 
+/** JSON-safe sample retained in rolling rate windows (e.g. `dga.c2h2.rising`). */
+export interface AlertRateSample {
+  elapsedMin: number;
+  ppm: number;
+}
+
 /** JSON-safe per-rule EWMA and debounce counters. */
 export interface AlertRuleRuntimeState {
   ewma: number | null;
   prevEwma: number | null;
   onCount: number;
   offCount: number;
+  elapsedMin?: number;
+  rateSamples?: AlertRateSample[];
 }
 
 /** JSON-safe alert engine state persisted across ticks or snapshots. */
@@ -77,10 +85,17 @@ type RuleEvaluation =
       hold: false;
       violated: boolean;
       cleared: boolean;
+      offDelayTicks?: number;
       value: number;
       threshold: number;
       message: string;
     };
+
+const C2H2_RATE_WINDOW_SAMPLES = 288; // 24 h at 5-min ticks to smooth high-ppm noise
+const C2H2_MIN_WINDOW_MIN = 15;
+const C2H2_MIN_GAS_CHANGE_PPM = 2.0; // strictly above 1 ppm C2H2 quantization floor
+const C2H2_CLEAR_RATE_FRACTION = 0.5;
+const C2H2_RATE_OFF_DELAY_TICKS = 6;
 
 interface RuleSpec {
   id: AlertRuleId;
@@ -96,6 +111,7 @@ interface RuleSpec {
     out: TwinOutput,
     p: AlertParams,
     dtMin: number,
+    rateSamples: readonly AlertRateSample[],
   ) => RuleEvaluation;
 }
 
@@ -250,31 +266,58 @@ const RULES: readonly RuleSpec[] = [
     onDelay: (p) => p.criticalOnDelayTicks,
     offDelay: (p) => p.offDelayTicks,
     sample: (out) => out.dga.perGas.C2H2?.ppm ?? null,
-    evaluate: (ewma, prevEwma, out, p, dtMin) => {
+    evaluate: (ewma, _prevEwma, out, p, _dtMin, rateSamples) => {
       const c2h2 = out.dga.perGas.C2H2;
       if (c2h2 === undefined) return { hold: true };
-      if (prevEwma === null && c2h2.ratePerYear === null) {
+
+      let windowMinPpm = ewma;
+      for (const s of rateSamples) {
+        if (s.ppm < windowMinPpm) windowMinPpm = s.ppm;
+      }
+      const netRisePpm = ewma - windowMinPpm;
+
+      const rollingReg = regressGasRate(rateSamples, 3);
+      const rollingRate =
+        rollingReg !== null && rollingReg.spanMinutes >= C2H2_MIN_WINDOW_MIN
+          ? rollingReg.slopePerYear
+          : null;
+      const olsRate = c2h2.ratePerYear;
+      const effectiveRate = rollingRate ?? olsRate;
+
+      const clearLevel = p.c2h2MinPpm * (1 - p.hysteresisDelta);
+      const concentrationLow = ewma <= clearLevel;
+
+      if (effectiveRate === null) {
+        if (concentrationLow) {
+          return {
+            hold: false,
+            violated: false,
+            cleared: true,
+            value: 0,
+            threshold: p.c2h2MinRatePerYear,
+            message: `Acetylene (C2H2) stable at ${fmt(c2h2.ppm)} ppm`,
+          };
+        }
         return { hold: true };
       }
-      const ewmaRatePerYear =
-        prevEwma === null ? 0 : ((ewma - prevEwma) / dtMin) * MINUTES_PER_YEAR;
-      const olsRate = c2h2.ratePerYear;
-      const effectiveRate =
-        olsRate !== null && olsRate > ewmaRatePerYear ? olsRate : ewmaRatePerYear;
 
+      const minLevel = Math.max(p.c2h2MinPpm, C2H2_MIN_GAS_CHANGE_PPM);
       const violated =
-        ewma >= p.c2h2MinPpm &&
-        (ewmaRatePerYear >= p.c2h2MinRatePerYear ||
-          (olsRate !== null && olsRate >= p.c2h2MinRatePerYear));
-      const clearRateFloor = p.c2h2MinRatePerYear * (1 - p.hysteresisDelta);
-      const cleared =
-        ewma <= p.c2h2MinPpm * (1 - p.hysteresisDelta) ||
-        (ewmaRatePerYear <= clearRateFloor && (olsRate === null || olsRate <= clearRateFloor));
+        ewma >= minLevel &&
+        netRisePpm >= C2H2_MIN_GAS_CHANGE_PPM &&
+        effectiveRate >= p.c2h2MinRatePerYear;
+
+      const clearRateFloor = p.c2h2MinRatePerYear * C2H2_CLEAR_RATE_FRACTION;
+      const rateLow = effectiveRate <= clearRateFloor;
+      const cleared = concentrationLow || rateLow;
 
       return {
         hold: false,
         violated,
         cleared,
+        ...(!concentrationLow && rateLow
+          ? { offDelayTicks: Math.max(p.offDelayTicks, C2H2_RATE_OFF_DELAY_TICKS) }
+          : {}),
         value: effectiveRate,
         threshold: p.c2h2MinRatePerYear,
         message: `Acetylene (C2H2) rising rapidly (${fmt(effectiveRate)} ppm/yr at ${fmt(c2h2.ppm)} ppm)`,
@@ -412,13 +455,29 @@ export function stepAlerts(
     };
     const raw = rule.sample(out);
     const { ewma, prevEwma } = updateEwma(prevRule, raw, params.ewmaAlpha);
+    const nextElapsedMin = (prevRule.elapsedMin ?? 0) + dtMin;
+    let nextRateSamples = prevRule.rateSamples;
+    if (rule.id === 'dga.c2h2.rising') {
+      const prevSamples = prevRule.rateSamples ?? [];
+      if (raw !== null && ewma !== null) {
+        const appended = [...prevSamples, { elapsedMin: nextElapsedMin, ppm: ewma }];
+        nextRateSamples =
+          appended.length > C2H2_RATE_WINDOW_SAMPLES
+            ? appended.slice(appended.length - C2H2_RATE_WINDOW_SAMPLES)
+            : appended;
+      } else {
+        nextRateSamples = [...prevSamples];
+      }
+    }
 
     let onCount = prevRule.onCount;
     let offCount = prevRule.offCount;
     const activeAlert = nextOpenByRule[rule.id];
 
     const evaluation: RuleEvaluation =
-      ewma === null ? { hold: true } : rule.evaluate(ewma, prevEwma, out, params, dtMin);
+      ewma === null
+        ? { hold: true }
+        : rule.evaluate(ewma, prevEwma, out, params, dtMin, nextRateSamples ?? []);
 
     if (!evaluation.hold) {
       if (activeAlert === undefined) {
@@ -452,7 +511,8 @@ export function stepAlerts(
         onCount = 0;
         if (evaluation.cleared) {
           offCount += 1;
-          if (offCount >= rule.offDelay(params)) {
+          const offTarget = evaluation.offDelayTicks ?? rule.offDelay(params);
+          if (offCount >= offTarget) {
             const clearedEvent: AlertEvent = {
               ...activeAlert,
               clearedAt: out.ts,
@@ -468,7 +528,15 @@ export function stepAlerts(
       }
     }
 
-    nextRules[rule.id] = { ewma, prevEwma, onCount, offCount };
+    nextRules[rule.id] = {
+      ewma,
+      prevEwma,
+      onCount,
+      offCount,
+      ...(rule.id === 'dga.c2h2.rising'
+        ? { elapsedMin: nextElapsedMin, rateSamples: nextRateSamples }
+        : {}),
+    };
   }
 
   const nextState: AlertEngineState = {
