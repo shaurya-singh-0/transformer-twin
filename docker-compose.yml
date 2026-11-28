@@ -1,5 +1,5 @@
 # One command to run everything: docker compose up --build
-# web is a stub until W7/W8 land; each service reports healthy on /health.
+# Services: mongo, api (:4000), simulator (:4001), web (:5173). Each reports healthy on /health.
 name: transformer-twin
 
 services:

@@ -3,22 +3,22 @@
 Updated after each job (W0 to W9). Source of truth for scope and sequencing is `build-plan.md`;
 for physics it is `physics-spec.md` v0.2.
 
-**Last updated:** 2026-11-28 · **Repo:** `transformer-twin/` · **Current phase:** P3 Differentiate (W8 done + post-W8 audit fixes)
+**Last updated:** 2026-11-28 · **Repo:** `transformer-twin/` · **Current phase:** P4 Harden and ship (W9 done — Gate G4 criteria verified locally)
 
 ## Where we are
 
-| Job | Worker                              | Status      | Gate                                        |
-| --- | ----------------------------------- | ----------- | ------------------------------------------- |
-| W0  | Platform and contracts              | **Done**    | G0 criteria met, awaiting your review       |
-| W1  | Core: thermal and aging             | **Done**    | Golden thermal test passes (a G1 criterion) |
-| W2  | Core: gas analysis                  | **Done**    | Duval vectors & status tests pass (G1)      |
-| W3  | Core: PD, health, forecast, explain | **Done**    | What-if, override cap & explain tests pass  |
-| W4  | Core: alert engine                  | **Done**    | Normal replay, hysteresis & KPI tests pass  |
-| W5  | Simulator                           | **Done**    | Determinism & offline AT1–AT5 tests pass    |
-| W6  | API and persistence                 | **Done**    | Supertest, SSE <200 ms, replay & Mongo pass |
-| W7  | Web: live dashboard and alerts      | **Done**    | SSE live UI, mock mode, Vitest & Playwright |
-| W8  | Web: history, replay, what-if, gas  | **Done**    | History, AT6 replay, Duval SVG, AT7 what-if |
-| W9  | QA, docs, research note, deploy     | Not started |                                             |
+| Job | Worker                              | Status   | Gate                                           |
+| --- | ----------------------------------- | -------- | ---------------------------------------------- |
+| W0  | Platform and contracts              | **Done** | G0 criteria met, awaiting your review          |
+| W1  | Core: thermal and aging             | **Done** | Golden thermal test passes (a G1 criterion)    |
+| W2  | Core: gas analysis                  | **Done** | Duval vectors & status tests pass (G1)         |
+| W3  | Core: PD, health, forecast, explain | **Done** | What-if, override cap & explain tests pass     |
+| W4  | Core: alert engine                  | **Done** | Normal replay, hysteresis & KPI tests pass     |
+| W5  | Simulator                           | **Done** | Determinism & offline AT1–AT5 tests pass       |
+| W6  | API and persistence                 | **Done** | Supertest, SSE <200 ms, replay & Mongo pass    |
+| W7  | Web: live dashboard and alerts      | **Done** | SSE live UI, mock mode, Vitest & Playwright    |
+| W8  | Web: history, replay, what-if, gas  | **Done** | History, AT6 replay, Duval SVG, AT7 what-if    |
+| W9  | QA, docs, research note, deploy     | **Done** | Multi-stage Docker, AT1–AT10 live, docs & note |
 
 **G0 (Foundation):** fresh clone runs `pnpm test` green ✅ · `contracts-v1` tagged ✅ (local tag, commit
 `a4700e8`) · mocks and fixtures available ✅. The gate review itself is yours.
@@ -54,6 +54,34 @@ package green in CI: green locally across all 5 packages (`apps/*` loopback HTTP
 ## Job log
 
 Newest first.
+
+### W9: QA, docs, research note, and deploy polish (done 2026-11-28)
+
+**Built**
+
+- `Dockerfile`, `docker-compose.yml`, `apps/web/src/server.ts`: converted `Dockerfile` to a 3-stage build (`deps`, `build`, `runner`) that pre-builds `@twin/web` `dist/` during `docker build` and uses an exec-form `ENTRYPOINT` (`exec ./apps/<app>/node_modules/.bin/tsx ...`) so `PID 1` is `node` and handles `SIGTERM` cleanly; added `SIGINT`/`SIGTERM` shutdown in `apps/web/src/server.ts`.
+- `scripts/verify-acceptance.ts`, `package.json` (`test:acceptance`), `apps/web/playwright.live.config.ts`, `apps/web/e2e/live-acceptance.spec.ts`: automated end-to-end `AT1`–`AT10` verification against the live `Docker Compose` stack (`API + MongoDB 7 + Simulator + Web`) plus live Chromium Playwright acceptance.
+- `apps/web/scripts/capture-screenshots.mjs` & `docs/screenshots/*.png`: captured 6 live-stack screenshots (`overview-normal.png`, `overview-arcing.png`, `explain-drawer.png`, `gas-duval.png`, `history-replay.png`, `whatif-at7.png`).
+- `docs/research-note.md`, `docs/demo-script.md`, `docs/deploy.md`, `docs/status/w9.md`, `README.md`: short research note grounded strictly in `physics-spec.md` v0.2 and `ADR-1`–`ADR-12` (grouped sources, verified vs `ours`, unread/paywalled standards, exclusions), ~3-min demo script, managed MongoDB deployment guide, and updated `README.md` with embedded screenshots and Mermaid architecture diagram.
+
+**How to run**
+
+```sh
+docker compose up -d --build --wait
+pnpm test:acceptance
+pnpm --filter @twin/web test:e2e:live
+pnpm check
+```
+
+**Evidence**
+
+- `docker compose up -d --build --wait`: all 4 containers (`mongo`, `api`, `simulator`, `web`) built and reported healthy in `47.9s`; `PID 1` verified as `node`.
+- `pnpm test:acceptance`: `AT1`–`AT10` passed against the live Docker stack (`AT1`/`AT8`: `864` pts, `0` critical alerts, `0.000/10m`, `0` chatter; `AT2`: peak `133.9 °C` -> `69.6 °C`; `AT3`: `T1 -> T2 -> T3`, cap `45`; `AT4`: `D2`, cap `25`; `AT5`: residual alert + `0` gas alerts; `AT6`: SSE frame == `?at=ISO`; `AT7`: `127.51 °C`, headroom `1.125 pu`; `AT9`: healthchecks; `AT10`: `UnavailableParameterError` / `null` + flag).
+- `pnpm --filter @twin/web test:e2e:live` and `pnpm --filter @twin/web test:e2e` (mock mode) passed in Chromium.
+
+**Not verified**
+
+- External cloud hosting deployment (managed MongoDB + Render/Fly/Railway) and narrated ~3-minute recorded demo video (requires external cloud/recording accounts outside the sandbox).
 
 ### Post-W8 audit fixes (done 2026-11-28)
 
@@ -483,6 +511,6 @@ drawer. One assumption is tagged "ours": health scores run 0 to 100.
 kept out of config. The only domain constant added is the 365-day year used to convert ppm to ppm per
 year, tagged "ours" as part of the open ADR-7.
 
-## Next job
+## Next step
 
-**W9 (QA, docs, research note, deploy)** is next: final end-to-end QA, full README/docs polish, research note, and production `Dockerfile` optimisation.
+All W0–W9 engineering deliverables and local Gate G4 checks are complete. Remaining external submission items: host `api`, `simulator`, and `web` against a managed MongoDB (`docs/deploy.md`) and record the ~3-minute walkthrough video (`docs/demo-script.md`).

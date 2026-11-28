@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['**/live-acceptance.spec.ts'],
   outputDir: './node_modules/.cache/playwright-results',
   reporter: [['list']],
   timeout: 30_000,

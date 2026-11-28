@@ -15,6 +15,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "test:ci": "pnpm -r --if-present test:coverage",
+    "test:acceptance": "pnpm --filter @twin/api exec tsx ../../scripts/verify-acceptance.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "prepare": "node scripts/prepare.mjs"
   },
